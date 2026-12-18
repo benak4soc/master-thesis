@@ -12,3 +12,7 @@ Thumbs.db
 /processed_EVSE_B_Host/
 /processed_EVSE_B_Power/
 /models/
+
+# Full CICEVSE2024 EVSE-A capture and its cleaned CSV (228 MB / 226 MB; see 10_raw_data/README_DATA.md)
+/10_raw_data/network_traffic_EVSE_A/
+/09_processed_datasets/processed_EVSE_A/EVSE_A_Network_Clean.csv

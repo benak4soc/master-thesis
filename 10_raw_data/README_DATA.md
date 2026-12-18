@@ -11,3 +11,8 @@ Expected folders:
 - `power_consumption/`
 
 Then run scripts starting from `02_preprocessing/`.
+
+`network_traffic_EVSE_A/` must hold the 28 NFStream CSVs (`charging/` 15 files, `idle/` 13 files,
+228 MB in total). The folder is git-ignored; `network_traffic_EVSE_A_samples/` keeps only the two
+benign files (82 flows). The preprocessing also relabels the 144 background flows inside the attack
+captures as benign (see `02_preprocessing/nwtrafficpreprocessing.py`, section 8b).

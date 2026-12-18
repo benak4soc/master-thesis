@@ -5,6 +5,6 @@
     "Recon",
     "DoS"
   ],
-  "input_features": 71,
+  "input_features": 58,
   "note": "Network modality typically has Benign/Recon/DoS only."
 }

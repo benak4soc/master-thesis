@@ -5,7 +5,7 @@
   "seq_dir": "14_robustness_fixes/fixes_out/network_noleak/lda_multiclass",
   "n_params": 17538,
   "window_features_shape": {
-    "timesteps": 5,
+    "timesteps": 1,
     "features": 2
   },
   "hyperparameters": {
@@ -14,34 +14,34 @@
     "dropout": 0.2,
     "batch_size": 64,
     "epochs_max": 40,
-    "epochs_run": 14,
-    "best_epoch": 6,
+    "epochs_run": 15,
+    "best_epoch": 7,
     "learning_rate": 0.001,
     "patience": 8,
     "model_kwargs": {},
     "class_weights": {
-      "benign": 59.84375,
-      "attack": 0.5042127435492364
+      "benign": 19.473880597014926,
+      "attack": 0.5131760078662734
     }
   },
-  "training_time_seconds": 3.405030396000029,
-  "best_val_f1": 1.0,
+  "training_time_seconds": 6.8017118999996455,
+  "best_val_f1": 0.9899078543220711,
   "test_metrics": {
-    "loss": 0.0011677128359830627,
-    "accuracy": 1.0,
-    "precision": 1.0,
-    "recall": 1.0,
-    "f1": 1.0,
-    "roc_auc": 1.0
+    "loss": 0.04719911005091051,
+    "accuracy": 0.996694214876033,
+    "precision": 0.998304126625212,
+    "recall": 0.998304126625212,
+    "f1": 0.998304126625212,
+    "roc_auc": 0.9914223216260724
   },
   "confusion_matrix": [
     [
-      7,
-      0
+      43,
+      3
     ],
     [
-      0,
-      924
+      3,
+      1766
     ]
   ]
 }

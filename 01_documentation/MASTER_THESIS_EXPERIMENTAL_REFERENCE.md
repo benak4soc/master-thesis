@@ -123,8 +123,14 @@ CICEVSE2024 raw CSVs
 **Steps:**
 1. Read all EVSE-A charging/idle CSVs  
 2. Derive Label/Attack from filename (`benign` vs attack names)  
-3. Remove IDs/IPs/MACs (leakage / non-generalizable identifiers)  
-4. Keep numeric flow features; binary target  
+3. **Relabel background flows in attack captures as benign.** Every attack capture also holds the
+   charger's normal traffic (TLS to its cloud backend, DNS/DHCP to the gateway, mDNS/SSDP from other LAN
+   hosts). A flow is kept as attack only if it involves an attacker host (`192.168.137.85`, or
+   `192.168.137.48` for the UDP flood) or is a self-addressed LAND / "synonymous IP" packet
+   (src = dst); the other **144** flows are benign background (`Label_source = attack_capture_background`).
+   Before this step they were labelled "attack" only because of the file name.
+4. Remove IDs/IPs/MACs (leakage / non-generalizable identifiers)  
+5. Keep numeric flow features; binary target  
 
 **Result:**
 - Rows: **547,854**
@@ -132,7 +138,7 @@ CICEVSE2024 raw CSVs
   (absolute `*_first_seen_ms` / `*_last_seen_ms` timestamps, ports, VLAN/tunnel IDs, IP version, nDPI meta)
   are excluded because a leakage audit showed they identify the capture file and thus the label
   (`14_robustness_fixes/FIX_GUIDE.md` §1).
-- Extreme imbalance: Benign **82** / Attack **547,772**
+- Extreme imbalance: Benign **226** (82 from the two benign captures + 144 background) / Attack **547,628**
 
 For training A–E, attacks were **undersampled** (all benign kept; 4,000 Recon + 4,000 DoS) because full attack volume is unnecessary for a controlled comparison and would dominate training.
 
@@ -179,7 +185,7 @@ where \(y_t\) is the label of the **last** timestep in the window (common IDS pr
 | Modality | Window size | Stride | Reason |
 |---|---:|---:|---|
 | Host | 10 | 1 | Enough temporal context; sessions are long enough |
-| Network | 5 | 1 | Benign files are tiny (14 and 68 rows). The code now uses window 1 (flow-level); this needs the full raw data to regenerate |
+| Network | 1 | 1 | Flow-level. Benign data is tiny (226 flows), so every flow is its own window; at window 5 the test set had only 7 benign windows |
 | Power | 10 | 1 | Dense sampling; long sessions |
 
 ### 4.2 Leakage-aware split (important)
@@ -189,6 +195,11 @@ A random row split would leak near-duplicate samples from the same attack sessio
 **Used strategy:**
 - Prefer **session-aware** split when enough sessions exist  
 - For rare groups (≤3 sessions): **chronological** within-session 70/15/15 split  
+
+**Network exception (benign):** benign flows are split **chronologically 60/20/20 inside every capture**
+(captures with fewer than 5 benign flows go to one split as a whole, drawn 60/20/20). Attack flows keep the
+session-aware 70/15/15 split by capture file. Network test set: **46 benign** (17 from the benign captures,
+29 background) / 1,769 attack flows; train 134 / 5,085; val 46 / 1,146.
 
 **Consequence to state in the thesis:** on host, Benign and Cryptojacking have only two sessions each
 (idle, charging), so their train, validation and test windows come from the **same recordings**, separated
@@ -332,17 +343,32 @@ D 2.7 ± 0.1 s, E 6.4 ± 0.4 s; F1 ≥ 0.9999 and FPR 0 for every pipeline).
 
 | Pipeline | Features | Params | Accuracy | Precision | Recall | F1 | ROC-AUC | Train (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| A LSTM | 58 | 31,874 | 0.9989 | 1.0000 | 0.9989 | 0.9995 | 1.0000 | 2.41 |
-| B PCA-LSTM | 14 | 20,610 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 2.23 |
-| **C LDA-LSTM** | **2** | **17,538** | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 3.41 |
-| D LDA-BiLSTM | 2 | 35,074 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 3.22 |
-| E CNN-BiLSTM+Attn | 58 | 94,658 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 5.50 |
+| **A LSTM** | 58 | 31,874 | 0.9983 | 0.9989 | 0.9994 | **0.9992** | **0.9973** | 8.28 |
+| B PCA-LSTM | 14 | 20,610 | 0.9972 | 0.9983 | 0.9989 | 0.9986 | 0.9925 | 5.99 |
+| C LDA-LSTM | **2** | **17,538** | 0.9967 | 0.9983 | 0.9983 | 0.9983 | 0.9914 | 6.80 |
+| D LDA-BiLSTM | 2 | 35,074 | 0.9967 | 0.9983 | 0.9983 | 0.9983 | 0.9915 | 11.66 |
+| E CNN-BiLSTM+Attn | 58 | 94,658 | 0.9983 | 0.9989 | 0.9994 | 0.9992 | 0.9853 | 13.67 |
 
-Trained **without** the leaky timestamp/port columns (`07_results_and_models/models/network_EVSE_A_noleak/`).
-The earlier 71-feature models are in `models/superseded/` and must not be cited. 10 seeds: all pipelines
-F1 ≥ 0.998, FPR 0 (`multiseed_network_noleak_summary.csv`).
+Trained **without** the leaky timestamp/port columns, on the flow-level split rebuilt from the full raw
+EVSE-A data (`07_results_and_models/models/network_EVSE_A_noleak/`). Test: **46 benign / 1,769 attack**
+flows (was 7 / 924). The 71-feature leaky models and the first no-leak models on the 7-benign split are
+in `models/superseded/` and must not be cited.
 
-**Caution:** only **7 benign test windows** after undersampling/windowing (FPR 95% CI 0–35%); treat network as supplementary.
+**10 seeds** (`14_robustness_fixes/fixes_out/multiseed_network_noleak_summary.csv`):
+
+| Pipeline | Feat. | Params | F1 | ROC-AUC | FPR (of 46 benign) | ΔF1 vs C [95% CI] | Wilcoxon p |
+|---|---:|---:|---|---|---|---|---|
+| A LSTM | 58 | 31,874 | 0.9992 ± 0.0000 | 0.998 ± 0.003 | **0.043 ± 0.000** | +0.0011 [+0.0010, +0.0012] | 0.002 |
+| B PCA-LSTM | 14 | 20,610 | 0.9989 ± 0.0002 | 0.999 ± 0.003 | 0.057 ± 0.011 | +0.0008 [+0.0006, +0.0010] | 0.002 |
+| C LDA-LSTM | 2 | 17,538 | 0.9981 ± 0.0001 | 0.992 ± 0.000 | 0.083 ± 0.009 | – | – |
+| D LDA-BiLSTM | 2 | 35,074 | 0.9981 ± 0.0001 | 0.992 ± 0.000 | 0.085 ± 0.007 | −0.0000 [−0.0001, +0.0000] | 1.00 |
+| E CNN-BiLSTM-Attn | 58 | 94,658 | 0.9992 ± 0.0000 | 0.986 ± 0.002 | **0.043 ± 0.000** | +0.0011 [+0.0010, +0.0012] | 0.002 |
+
+**Interpretation:** with a usable benign test set the network modality is no longer saturated. Attack
+recall stays ≥ 0.998 (DoS 1.000, Recon 0.995–0.998), but **2–4 of 46 benign flows are flagged** (FPR
+4–8%; Wilson 95% CI for 2/46 is 1.2–14.5%). LDA (58 → 2) costs benign accuracy here: C and D have about
+twice the FPR of A and E. Classical LogReg on the raw 58 features matches the best deep pipelines
+(F1 0.9989, FPR 0.043). The false positives are charger background flows recorded during floods (§9.2).
 
 ### 8.3 Power EVSE-B (most realistic numeric separation)
 
@@ -374,7 +400,8 @@ of equality.) Prefer B on power: best F1, lowest FPR, 1 feature.
 
 | Test | Finding |
 |---|---|
-| Leakage audit (network) | Timestamps/ports identify capture file; after drop 71→58, strongest features are reply-direction packet counts (valid behavioural signal). |
+| Leakage audit (network) | Timestamps/ports identify capture file; after drop 71→58 and the rebuilt split, no single feature reaches 0.99 balanced accuracy (best: packet-size features, 0.945). |
+| Network benign set | 226 benign flows (82 benign-capture + 144 background relabelled); test 46 benign. FPR 4–8% over 10 seeds; LDA pipelines C/D have the highest FPR. |
 | Classical baselines | Host LogReg F1=1.0; power HGB F1=0.996 > deep. |
 | Cross-condition idle→charging | Host LDA-LSTM F1 0.79 ± 0.01 with **FPR 1.00** (every benign charging window flagged). |
 | Cross-condition charging→idle | Host LDA-LSTM F1 0.70 ± 0.08; idle Recon recall 0.03, DoS 0.22 ± 0.35. |
@@ -400,14 +427,24 @@ Format: \(\begin{bmatrix} TN & FP \\ FN & TP \end{bmatrix}\)
 
 Figure example: `08_figures/thesis_figures/cm_binary_host_C.png`
 
-### 9.2 Network Pipeline A (only non-perfect binary case among defaults; no leaky columns)
+### 9.2 Network Pipelines A and C (no leaky columns, rebuilt split)
 
-| | Predicted Benign | Predicted Attack |
+| Pipeline A | Predicted Benign | Predicted Attack |
 |---|---:|---:|
-| **Actual Benign** | 7 | 0 |
-| **Actual Attack** | 1 | 923 |
+| **Actual Benign** | 44 | 2 |
+| **Actual Attack** | 1 | 1768 |
 
-Figure: `thesis_figures/cm_binary_network_A.png`
+| Pipeline C | Predicted Benign | Predicted Attack |
+|---|---:|---:|
+| **Actual Benign** | 43 | 3 |
+| **Actual Attack** | 3 | 1766 |
+
+All false positives are background flows of the charger recorded **during SYN/UDP floods**
+(`EVSE-A-{charging,idle}-syn-flood`, `charging-udp-flood`); none of the 17 benign-capture test flows is
+flagged (`14_robustness_fixes/fixes_out/network_benign_breakdown.csv`). The missed attacks are
+OS-fingerprinting flows.
+
+Figures: `thesis_figures/cm_binary_network_A.png`, `thesis_figures/cm_binary_network_C.png`
 
 ### 9.3 Power Pipeline B (best F1 on power)
 
@@ -459,14 +496,17 @@ On the 58 non-leaky features:
 
 | Metric | Value |
 |---|---:|
-| Accuracy | 0.999 |
-| F1 macro | 0.977 |
+| Accuracy | 0.996 |
+| F1 macro | 0.972 |
+| Macro-OVR ROC-AUC | 0.996 |
 
 |  | Benign | Recon | DoS |
 |---|---:|---:|---:|
-| Benign | 7 | 0 | 0 |
-| Recon | 1 | 310 | 0 |
-| DoS | 0 | 0 | 613 |
+| Benign | 42 | 4 | 0 |
+| Recon | 3 | 618 | 0 |
+| DoS | 0 | 0 | 1148 |
+
+Benign recall 0.91 (42/46): with a realistic number of benign test flows, Benign is the weakest class.
 
 Figures: `cm_multiclass_network.png`, `roc_multiclass_network.png`
 
@@ -637,18 +677,18 @@ This closes Objective 5 / RQ4 with measured latency on both devices; power draw 
 ### RQ1 — How do PCA and LDA affect performance and cost?
 
 **Answer:**  
-On host/network, both preserve binary detection while cutting features sharply; LDA compresses more aggressively (3 or 2 features) and trains fastest. On power (already 4-D), PCA to 1-D gave the best binary F1, while LDA (4-D supervised projection) was **significantly** weaker (F1 0.984 vs 0.990, FPR 8% vs 3%, 10 seeds, p = 0.002). **DR reduces cost without hurting detection when the input is high-dimensional and class structure is strong; on low-dimensional data LDA can hurt.**
+On host, both preserve binary detection while cutting features sharply; LDA compresses most (220 → 3) and trains fastest. On network (58 → 14 PCA / 2 LDA), attack recall is unchanged but benign accuracy drops with LDA: FPR 8.3% for C vs 4.3% for A and 5.7% for B (10 seeds, 46 benign test flows; F1 0.9981 vs 0.9992, p = 0.002). On power (already 4-D), PCA to 1-D gave the best binary F1, while LDA (4-D supervised projection) was **significantly** weaker (F1 0.984 vs 0.990, FPR 8% vs 3%, 10 seeds, p = 0.002). **DR reduces cost without hurting detection when the input is high-dimensional and class structure is strong; on low-dimensional data LDA can hurt.**
 
 ### RQ2 — How do LSTM, BiLSTM and CNN-BiLSTM+Attention compare?
 
 **Answer:**  
-LSTM with good features is already strong. BiLSTM and CNN-BiLSTM+Attention increase parameters/time; binary gains are none on host and practically zero on network (+0.0005 F1). On power, E matches A and B but does not beat them (10 seeds). **Complexity is not automatically better for this dataset.**
+LSTM with good features is already strong. BiLSTM and CNN-BiLSTM+Attention increase parameters/time; binary gains are none on host, and on network E only matches the plain LSTM A (both F1 0.9992, FPR 4.3%) at three times the parameters, while D equals C. On power, E matches A and B but does not beat them (10 seeds). **Complexity is not automatically better for this dataset.**
 
 ### RQ3 — Which pipeline has the best performance–efficiency trade-off?
 
 **Answer:**  
 - **Host (main DR story):** Pipeline **C LDA-LSTM**, then tuned to 1,378 params.  
-- **Network:** also **C**.  
+- **Network:** **A LSTM** (lowest FPR, 4.3%) if false alarms matter most; **C** (2 features, smallest model) costs about 4 points of FPR.  
 - **Power:** **B PCA-LSTM** (best F1 and FPR, 1 feature); C is significantly worse here.  
 
 Overall thesis recommendation for edge IDS prototype: **tuned Host LDA-LSTM (C)**.
@@ -665,10 +705,10 @@ Yes: model was reduced, exported (~7 KB ONNX / ~9 KB PT), packaged with train-ti
 1. **In-distribution accuracy saturates.** On host, logistic regression also reaches F1 = 1.0; on power, HistGradientBoosting (F1 0.996, FPR 2.1%) beats every deep pipeline (best deep F1 0.990 ± 0.001, FPR 2.6%). Deep models do not win on accuracy alone.  
 2. **Cross-condition generalisation fails.** Train idle → test charging: host LDA-LSTM flags every benign window (FPR 1.00, F1 0.79); train charging → test idle: F1 0.70, idle Recon recall 0.03. The 100% in-distribution score does **not** carry to an unseen operating state.  
 2b. **Host Benign/Cryptojacking test windows share recordings with training** (chronological within-session split; only two sessions each).  
-3. **Network FPR is not estimable** with only 7 benign test windows (Wilson 95% CI on FPR 0/7 is [0%, 35%]). Absolute timestamps/ports were leaky (removed: 71→58 features); remaining strong features are behavioural (reply packet counts). Treat network as supplementary until window=1 / re-split increases benign test N.  
+3. **Network benign data is small and partly relabelled.** EVSE-A has only 82 flows in its benign captures. Adding the 144 background flows inside the attack captures (no attacker IP) and splitting benign flows 60/20/20 inside each capture gives **46 benign test flows** (was 7). Network FPR is now measurable: 4–8% over 10 seeds (Wilson 95% CI for 2/46: 1.2–14.5%), still a wide interval. All false positives are charger flows recorded during floods; none of the 17 benign-capture test flows is flagged. Absolute timestamps/ports were leaky (removed: 71→58 features).  
 4. **Leave-one-family-out is uneven** (5 seeds). Host LDA-LSTM catches unseen Cryptojacking at 100% recall but only 36 ± 15% of DoS and 10 ± 15% of Recon (HGB: 92% and 81%); power Backdoor recall 14 ± 3%.  
 5. **Window overlap inflated power FPR.** Non-overlapping windows: host F1 0.994, FPR 0; power LSTM FPR rises ~8% → ~20%.  
-6. **LDA on power is not a reduction** (4→4) and lowers F1 there; the efficiency claim applies to host (220→3) and network (58→2).  
+6. **LDA on power is not a reduction** (4→4) and lowers F1 there; the efficiency claim applies to host (220→3). On network (58→2) LDA reduces cost but roughly doubles the FPR.  
 7. **Edge latency is measured** (Jetson Nano Torch 1.83 ms p50; RPi4 NumPy 3.55 ms p50); watts were not measured (cloud x86 ORT reference: 0.028 ms/window).  
 8. Results are for CICEVSE2024 testbed conditions; not automatic proof of zero-day production detection.
 
@@ -703,7 +743,7 @@ Therefore the thesis claim that holds up under review is: a **supervised DR + te
 ### Training
 - Shared: `lstm_common.py`
 - Host A–E scripts / models under `07_results_and_models/models/pipeline_*`
-- Network: `train_network_pipelines_A_to_E.py` → `07_results_and_models/models/network_EVSE_A_noleak/` (old leaky models: `models/superseded/`)
+- Network: `train_network_pipelines_A_to_E.py` → `07_results_and_models/models/network_EVSE_A_noleak/` (old leaky models and the first 7-benign no-leak models: `models/superseded/`)
 - Power: `train_power_pipelines_A_to_E.py` → `07_results_and_models/models/power_EVSE_B/`
 
 ### Edge
@@ -724,8 +764,9 @@ Therefore the thesis claim that holds up under review is: a **supervised DR + te
 - `14_robustness_fixes/fixes_out/generalisation_tests.csv` and `generalisation_tests_summary.csv` (5 seeds)
 - `14_robustness_fixes/fixes_out/leakage_audit_*.csv`
 - `14_robustness_fixes/fixes_out/multiseed_{host,power,network_noleak}_summary.csv` (10 seeds)
+- `14_robustness_fixes/fixes_out/network_benign_breakdown.csv` (network FPR by benign source)
 - `14_robustness_fixes/fixes_out/edge_benchmark_*.json` (Jetson Nano, RPi4, cloud reference)
 
 ---
 
-*All numbers refer to the host data after the tcp-flood label fix and to network models without the leaky columns. Still open: re-running network preprocessing with window 1 on the full raw EVSE-A data (more benign test windows), and power-draw measurements.*
+*All numbers refer to the host data after the tcp-flood label fix and to network models without the leaky columns, re-run from the full raw EVSE-A data with window 1, background relabelling and the 60/20/20 benign split (46 benign test flows). Still open: power-draw measurements.*

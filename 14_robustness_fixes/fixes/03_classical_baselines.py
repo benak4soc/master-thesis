@@ -55,8 +55,18 @@ def size_proxy(m):
     return len(pickle.dumps(m))
 
 
+import argparse
+
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--modalities", nargs="+", choices=list(MODALITIES),
+                 help="re-run only these; rows of the other modalities are kept from the "
+                      "existing classical_baselines.csv")
+ONLY = _ap.parse_args().modalities
+
 rows = []
 for mod, seq_dir in MODALITIES.items():
+    if ONLY and mod not in ONLY:
+        continue
     d = load_all(None, seq_dir)
     (Xtr, ytr, mtr, _), (Xte, yte, mte, _) = d["train"], d["test"]
     for dr in ("none", "pca", "lda"):
@@ -78,4 +88,13 @@ cols_first = ["modality", "dr", "features_per_step", "model", "accuracy", "f1", 
               "fpr", "fpr_ci95_low", "fpr_ci95_high", "n_benign_test", "size",
               "latency_ms_median", "latency_ms_p95"]
 rows = [{**{k: r.get(k) for k in cols_first}, **r} for r in rows]
+_existing = os.path.join(OUT, "classical_baselines.csv")
+if ONLY and os.path.isfile(_existing):
+    import pandas as pd
+    old = pd.read_csv(_existing)
+    old = old[~old["modality"].isin(ONLY)]
+    order = [m for m in MODALITIES if m in set(old["modality"]) | set(ONLY)]
+    merged = pd.concat([old, pd.DataFrame(rows)], ignore_index=True)
+    merged["_o"] = merged["modality"].map({m: i for i, m in enumerate(order)})
+    rows = merged.sort_values("_o", kind="stable").drop(columns="_o").to_dict("records")
 save_rows(rows, "classical_baselines.csv")

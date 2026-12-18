@@ -1,7 +1,7 @@
 {
-  "epochs": 9,
-  "final_train_loss": 0.0003670724810540883,
-  "final_val_loss": 0.00010421022826838973,
-  "best_val_loss": 0.00010421022826838973,
-  "best_val_epoch": 9
+  "epochs": 13,
+  "final_train_loss": 0.018486191211949762,
+  "final_val_loss": 0.10050936802412923,
+  "best_val_loss": 0.10050936802412923,
+  "best_val_epoch": 13
 }

@@ -5,12 +5,12 @@
     "host_C",
     "host_D",
     "host_E",
-    "network_A",
-    "network_C",
     "power_A",
     "power_B",
     "power_C",
-    "power_E"
+    "power_E",
+    "network_A",
+    "network_C"
   ],
   "multiclass": {
     "host": {
@@ -52,10 +52,10 @@
       ]
     },
     "network": {
-      "accuracy": 0.9989258861439313,
-      "precision_macro": 0.9583333333333334,
-      "recall_macro": 0.9989281886387996,
-      "f1_macro": 0.9772410091250672,
+      "accuracy": 0.9961432506887052,
+      "precision_macro": 0.9756341550553769,
+      "recall_macro": 0.9694041867954911,
+      "f1_macro": 0.9724817954906451,
       "classes": [
         "Benign",
         "Recon",

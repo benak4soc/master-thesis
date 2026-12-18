@@ -15,6 +15,15 @@ PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
 MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
 NETWORK_SEQ = os.path.join(_REPO_ROOT, "14_robustness_fixes", "fixes_out", "network_noleak")
 
+# Optional: regenerate only some modalities, e.g.
+#   python 05_evaluation_plotting/generate_thesis_figures.py --only network
+# Figures/JSON of the other modalities are left untouched.
+import argparse as _argparse
+_ap = _argparse.ArgumentParser()
+_ap.add_argument("--only", nargs="+", choices=["host", "network", "power"],
+                 default=["host", "network", "power"])
+ONLY = set(_ap.parse_args().only)
+
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -492,7 +501,7 @@ for modality, pipe, model_dir, seq_dir, model_type in BINARY_SPECS:
     hist_path = os.path.join(model_dir, "training_history.json")
     ckpt_path = os.path.join(model_dir, "best_lstm.pt")
     res_path = os.path.join(model_dir, "test_results.json")
-    if not os.path.isfile(hist_path):
+    if modality not in ONLY or not os.path.isfile(hist_path):
         continue
 
     tag = f"{modality}_{pipe}"
@@ -589,54 +598,37 @@ for modality, pipe, model_dir, seq_dir, model_type in BINARY_SPECS:
 # ------------------------------------------------------------
 print("\nTraining supplementary multi-class models...")
 
-mc_host = train_multiclass_lstm(
-    os.path.join(
-        PROCESSED,
-        "processed_EVSE_B_Host",
-        "sequences",
-        "lda_multiclass",
-    ),
-    FIG_DIR,
-    "host",
-    epochs=30,
-)
-print("Host multi-class:", mc_host["metrics"])
+MC_SPECS = {
+    "host": (os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "lda_multiclass"), 30),
+    "power": (os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences", "lda_multiclass"), 30),
+    # Network multi-class (Benign/Recon/DoS only)
+    "network": (os.path.join(NETWORK_SEQ, "lda_multiclass"), 25),
+}
 
-mc_power = train_multiclass_lstm(
-    os.path.join(
-        PROCESSED,
-        "processed_EVSE_B_Power",
-        "sequences",
-        "lda_multiclass",
-    ),
-    FIG_DIR,
-    "power",
-    epochs=30,
-)
-print("Power multi-class:", mc_power["metrics"])
+_index_path = os.path.join(FIG_DIR, "figure_index.json")
+_old_index = {}
+if os.path.isfile(_index_path):
+    with open(_index_path, encoding="utf-8") as f:
+        _old_index = json.load(f)
 
-# Network multi-class (Benign/Recon/DoS only)
-mc_net = train_multiclass_lstm(
-    os.path.join(NETWORK_SEQ, "lda_multiclass"),
-    FIG_DIR,
-    "network",
-    epochs=25,
-)
-print("Network multi-class:", mc_net["metrics"])
+mc_metrics = dict(_old_index.get("multiclass", {}))
+for mod, (seq, ep) in MC_SPECS.items():
+    if mod not in ONLY:
+        continue
+    mc = train_multiclass_lstm(seq, FIG_DIR, mod, epochs=ep)
+    mc_metrics[mod] = mc["metrics"]
+    print(f"{mod.capitalize()} multi-class:", mc["metrics"])
 
-with open(
-    os.path.join(FIG_DIR, "figure_index.json"),
-    "w",
-    encoding="utf-8",
-) as f:
+plotted = [
+    t for t in _old_index.get("binary_pipelines_plotted", [])
+    if t.split("_")[0] not in ONLY
+] + list(binary_summary.keys())
+
+with open(_index_path, "w", encoding="utf-8") as f:
     json.dump(
         {
-            "binary_pipelines_plotted": list(binary_summary.keys()),
-            "multiclass": {
-                "host": mc_host["metrics"],
-                "power": mc_power["metrics"],
-                "network": mc_net["metrics"],
-            },
+            "binary_pipelines_plotted": plotted,
+            "multiclass": {m: mc_metrics[m] for m in ("host", "power", "network") if m in mc_metrics},
         },
         f,
         indent=2,

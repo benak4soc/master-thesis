@@ -63,7 +63,20 @@ Two observations are relevant:
 
 On power, the LDA pipelines (C, D) are significantly worse than A, B and E (paired Wilcoxon p = 0.002 over 10 seeds), with roughly three times the false-positive rate. With only four input features LDA cannot reduce dimensionality (4 → 4) and its supervised re-projection removes useful variation. A gradient-boosted tree ensemble outperforms every temporal model.
 
-The network modality (EVSE-A) was evaluated after removing absolute flow timestamps and port/tunnel identifiers, which a leakage audit showed to identify the capture file and hence the label. On the remaining 58 behavioural features, all pipelines reach F1 ≥ 0.998 over 10 seeds with no false positives. However, the test split contains only **7 benign windows** (FPR 95% CI 0–35%), so network results are reported as supplementary.
+The network modality (EVSE-A) was evaluated after removing absolute flow timestamps and port/tunnel identifiers, which a leakage audit showed to identify the capture file and hence the label. EVSE-A contains only 82 flows in its two benign captures. Each attack capture, however, also records the charger's normal background traffic (TLS to its cloud backend, DNS and DHCP to the gateway); the 144 flows that do not involve the attacker host were relabelled as benign, since the file-level label had marked them as attacks. Flows were used individually (window length 1), and benign flows were split chronologically 60/20/20 inside each capture, giving 46 benign and 1,769 attack test flows.
+
+**Table X.2b.** Network modality (58 flow features, 46 benign / 1,769 attack test flows, 10 seeds).
+
+| Pipeline | Features | Parameters | F1 | FPR | ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| A LSTM | 58 | 31,874 | 0.9992 ± 0.0000 | **0.043** ± 0.000 | 0.998 ± 0.003 |
+| B PCA-LSTM | 14 | 20,610 | 0.9989 ± 0.0002 | 0.057 ± 0.011 | 0.999 ± 0.003 |
+| C LDA-LSTM | 2 | 17,538 | 0.9981 ± 0.0001 | 0.083 ± 0.009 | 0.992 ± 0.000 |
+| D LDA-BiLSTM | 2 | 35,074 | 0.9981 ± 0.0001 | 0.085 ± 0.007 | 0.992 ± 0.000 |
+| E CNN-BiLSTM+Attn | 58 | 94,658 | 0.9992 ± 0.0000 | **0.043** ± 0.000 | 0.986 ± 0.002 |
+| LogReg (raw, classical) | 58 | – | 0.9989 | 0.043 [0.012, 0.145] | – |
+
+Attack recall stays at or above 0.998 for every pipeline, but two to four of the 46 benign flows are flagged. The false positives are all charger flows recorded during SYN and UDP floods; none of the 17 test flows from the benign captures is flagged. LDA (58 → 2) roughly doubles the false-positive rate compared with A and E (paired Wilcoxon p = 0.002), so on network the compact LDA representation trades a few points of FPR for size. With 46 benign flows the FPR interval is still wide (Wilson 95% CI 1.2–14.5% for 2/46), so network remains a supporting modality.
 
 ### X.3 Effect of PCA versus LDA
 
@@ -71,7 +84,7 @@ PCA retained more components on host (21) because it optimises variance rather t
 
 For the primary binary IDS task, LDA features were consumed by an LSTM predicting Benign versus Attack. This separates (i) supervised projection using fine-grained family labels from (ii) the operational binary decision. A classical binary LDA baseline (\(C-1 = 1\)) was prepared for the limitation discussion.
 
-The benefit of LDA is modality-specific: on the 220-dimensional host data it gives a 73× smaller input at no loss in F1; on the 4-dimensional power data it lowers F1 (X.2).
+The benefit of LDA is modality-specific: on the 220-dimensional host data it gives a 73× smaller input at no loss in F1; on the 58-dimensional network data it keeps attack recall but about doubles the false-positive rate; on the 4-dimensional power data it lowers F1 (X.2).
 
 ### X.4 Model Selection for Edge Deployment
 
@@ -122,9 +135,9 @@ These results, together with the within-recording split for Benign and Cryptojac
 
 1. On host, Pipelines A–E and a logistic regression all reach F1 ≈ 1.000 (10 seeds); deep models do not win on accuracy.
 2. Multi-class LDA reduces host input from 220 to 3 features with no loss, enabling a 1,378-parameter LSTM that runs end-to-end in 1.8 ms on a Jetson Nano and 3.6 ms on a Raspberry Pi 4.
-3. On the 4-feature power modality, LDA significantly lowers F1 and triples false positives; PCA-LSTM and gradient boosting are better.
-4. BiLSTM and CNN–BiLSTM–Attention add complexity without measurable gain on host.
-5. Detection does not transfer across operating states (idle ↔ charging) or to unseen Recon, DoS and Backdoor families; this, and the small network benign set, are the main open problems.
+3. On the 4-feature power modality, LDA significantly lowers F1 and triples false positives; PCA-LSTM and gradient boosting are better. On network, LDA about doubles the false-positive rate (8% vs 4%).
+4. BiLSTM and CNN–BiLSTM–Attention add complexity without measurable gain on host or network.
+5. Detection does not transfer across operating states (idle ↔ charging) or to unseen Recon, DoS and Backdoor families; this, and the small network benign set (46 test flows), are the main open problems.
 
 ---
 

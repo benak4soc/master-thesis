@@ -5,7 +5,7 @@
   "seq_dir": "14_robustness_fixes/fixes_out/network_noleak/pca",
   "n_params": 20610,
   "window_features_shape": {
-    "timesteps": 5,
+    "timesteps": 1,
     "features": 14
   },
   "hyperparameters": {
@@ -14,34 +14,34 @@
     "dropout": 0.2,
     "batch_size": 64,
     "epochs_max": 40,
-    "epochs_run": 9,
-    "best_epoch": 1,
+    "epochs_run": 13,
+    "best_epoch": 5,
     "learning_rate": 0.001,
     "patience": 8,
     "model_kwargs": {},
     "class_weights": {
-      "benign": 59.84375,
-      "attack": 0.5042127435492364
+      "benign": 19.473880597014926,
+      "attack": 0.5131760078662734
     }
   },
-  "training_time_seconds": 2.2267902520000007,
-  "best_val_f1": 1.0,
+  "training_time_seconds": 5.9897429999982705,
+  "best_val_f1": 0.9885664028144239,
   "test_metrics": {
-    "loss": 0.033857363586624466,
-    "accuracy": 1.0,
-    "precision": 1.0,
-    "recall": 1.0,
-    "f1": 1.0,
-    "roc_auc": 1.0
+    "loss": 0.04715367711695104,
+    "accuracy": 0.9972451790633609,
+    "precision": 0.9983050847457627,
+    "recall": 0.9988694177501414,
+    "f1": 0.9985871715173777,
+    "roc_auc": 0.9924545923759432
   },
   "confusion_matrix": [
     [
-      7,
-      0
+      43,
+      3
     ],
     [
-      0,
-      924
+      2,
+      1767
     ]
   ]
 }

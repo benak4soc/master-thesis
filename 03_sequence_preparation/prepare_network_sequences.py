@@ -5,10 +5,14 @@
 # Output: processed_EVSE_A/sequences/
 #
 # Notes:
-#   - Extreme class imbalance (82 benign vs ~548k attack)
+#   - Extreme class imbalance: 226 benign flows vs ~548k attack flows
+#     (82 from the two benign captures + 144 background flows inside the
+#     attack captures, relabelled in 02_preprocessing/nwtrafficpreprocessing.py)
 #   - Undersample attacks (keep ALL benign)
-#   - Window size 5 (benign files are small)
-#   - Session = source_file
+#   - Window size 1 (one flow per window; benign captures are tiny)
+#   - Attack rows: session = source_file, session-aware split per group
+#   - Benign rows: chronological 60/20/20 split inside every capture, so
+#     the test set gets ~20% of all benign flows (was 7 benign windows)
 # ============================================================
 
 import os
@@ -55,12 +59,22 @@ VAL_FRAC = 0.15
 # Cap attack rows per Attack_Group after keeping all benign
 MAX_ATTACK_PER_GROUP = 4000
 
+# Benign split. Benign flows are scarce, so they are split chronologically
+# inside each capture with a larger test share than the attack sessions get.
+# Captures with fewer than BENIGN_MIN_CHRONO benign flows (most attack
+# captures hold a single background TLS flow) go to one split as a whole,
+# drawn with the same 60/20/20 probabilities.
+BENIGN_FRACS = {"train": 0.60, "val": 0.20, "test": 0.20}
+BENIGN_MIN_CHRONO = 5
+
 METADATA = [
     "timestamp_original",
     "timestamp_parsed",
     "State",
     "Attack",
     "Attack_Group",
+    "Capture_scenario",
+    "Label_source",
     "Label",
     "target",
     "target_multiclass",
@@ -186,9 +200,13 @@ feature_columns = [
 print(f"Features: {len(feature_columns)}")
 
 # ------------------------------------------------------------
-# Sessions = source_file
+# Sessions = source_file, kept apart for benign and attack rows
+# (attack captures also contain benign background flows)
 # ------------------------------------------------------------
-df["session_id"] = df["source_file"].astype(str)
+df["session_id"] = (
+    df["source_file"].astype(str)
+    + np.where(df["target"] == 0, "|benign", "|attack")
+)
 
 sessions = (
     df.groupby("session_id", sort=False)
@@ -246,10 +264,46 @@ def chrono_labels(n):
     return labels[:n]
 
 
+def benign_chrono_labels(n):
+    n_test = int(round(n * BENIGN_FRACS["test"]))
+    n_val = int(round(n * BENIGN_FRACS["val"]))
+    n_train = n - n_val - n_test
+    return ["train"] * n_train + ["val"] * n_val + ["test"] * n_test
+
+
 train_ids, val_ids, test_ids, chrono_ids = [], [], [], []
 
 print("\nSplit strategy:")
-for gname, gdf in usable.groupby("Attack_Group", sort=False):
+
+# Benign: chronological 60/20/20 inside each capture (see BENIGN_FRACS)
+benign_sessions = usable[usable["target"] == 0]
+benign_split_log = []
+split_names = list(BENIGN_FRACS)
+split_probs = np.array([BENIGN_FRACS[s] for s in split_names])
+for sid in sorted(benign_sessions["session_id"]):
+    mask = df["session_id"] == sid
+    ordered = df.loc[mask].sort_values(
+        ["timestamp_parsed", "bidirectional_first_seen_ms"]
+    ).index
+    n = len(ordered)
+    if n >= BENIGN_MIN_CHRONO:
+        labels = benign_chrono_labels(n)
+    else:
+        labels = [split_names[rng.choice(len(split_names), p=split_probs)]] * n
+    df.loc[ordered, "split"] = labels
+    benign_split_log.append(
+        {
+            "source_file": sid.split("|")[0],
+            "label_source": str(df.loc[ordered[0], "Label_source"]),
+            "n": n,
+            **{s: labels.count(s) for s in split_names},
+        }
+    )
+benign_log_df = pd.DataFrame(benign_split_log)
+print(f"  {'Benign':12s} chronological 60/20/20 within {len(benign_log_df)} capture(s)")
+print(benign_log_df.groupby("label_source")[split_names].sum().to_string())
+
+for gname, gdf in usable[usable["target"] == 1].groupby("Attack_Group", sort=False):
     if len(gdf) <= RARE_MAX:
         print(f"  {gname:12s} chronological within {len(gdf)} session(s)")
         for sid in gdf["session_id"]:
@@ -325,6 +379,8 @@ def build_windows(split_name):
                     "Attack": row["Attack"],
                     "State": row["State"],
                     "source_file": row["source_file"],
+                    "Capture_scenario": row["Capture_scenario"],
+                    "Label_source": row["Label_source"],
                 }
             )
     if not X_list:
@@ -377,6 +433,16 @@ config = {
     "n_features": len(feature_columns),
     "max_attack_per_group": MAX_ATTACK_PER_GROUP,
     "random_state": RANDOM_STATE,
+    "attack_split": {"train": TRAIN_FRAC, "val": VAL_FRAC,
+                     "test": round(1 - TRAIN_FRAC - VAL_FRAC, 2),
+                     "unit": "capture file (session-aware)"},
+    "benign_split": {**BENIGN_FRACS,
+                     "unit": "flows, chronological inside each capture",
+                     "min_flows_for_chrono": BENIGN_MIN_CHRONO},
+    "benign_test_by_source": {
+        src: int(n) for src, n in
+        benign_log_df.groupby("label_source")["test"].sum().items()
+    },
     "shapes": {
         name: {
             "X": list(datasets[name]["X"].shape),
@@ -388,8 +454,9 @@ config = {
         for name in ["train", "val", "test"]
     },
     "note": (
-        "Attacks undersampled; all benign kept. "
-        "Scores may still be optimistic due to imbalance / window overlap."
+        "Attacks undersampled; all benign kept. Benign = the two benign "
+        "captures plus background flows (no attacker IP) inside attack "
+        "captures. Leaky timestamp/port/nDPI-meta columns excluded."
     ),
 }
 

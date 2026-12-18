@@ -53,12 +53,15 @@ Files larger than ~95MB (especially full cleaned network CSV and large network a
 - `14_robustness_fixes/fixes_out/generalisation_tests_summary.csv`: cross-state, leave-one-family-out, non-overlapping windows
 
 ## Network results
-The network models in `07_results_and_models/models/network_EVSE_A_noleak/` are trained on windows
-**without** absolute timestamps and port/tunnel IDs, which leaked the label. The earlier leaky models are
-kept in `07_results_and_models/models/superseded/` for reference only. The network test split has only
-7 benign windows (FPR 95% CI 0–35%), so network is a supplementary modality.
-`prepare_network_sequences.py` already drops these columns and uses `WINDOW_SIZE = 1`; re-running it on the
-full raw EVSE-A data (not in this repo) will give more benign samples.
+The network models in `07_results_and_models/models/network_EVSE_A_noleak/` are trained on flows
+**without** absolute timestamps and port/tunnel IDs, which leaked the label, and on a split rebuilt from
+the full raw EVSE-A data: window 1 (one flow per window), the 144 background flows inside attack captures
+that do not involve the attacker relabelled as benign (226 benign flows in total), and benign flows split
+60/20/20 inside each capture. The test set now has **46 benign** flows (was 7). Over 10 seeds the
+pipelines detect ≥ 99.8% of attacks but flag 4–8% of benign flows (LDA pipelines C/D the most), so
+network is still a supporting modality. Earlier models (leaky, and the first 7-benign retrain) are in
+`07_results_and_models/models/superseded/` for reference only. The raw EVSE-A CSVs go in
+`10_raw_data/network_traffic_EVSE_A/` (git-ignored, 228 MB).
 
 ## Robustness fixes (required for thesis claims)
 See `14_robustness_fixes/FIX_GUIDE.md`. Scripts in `14_robustness_fixes/fixes/` write only to `14_robustness_fixes/fixes_out/`.
@@ -80,5 +83,5 @@ python $F/06_edge_benchmark.py --model-dir 11_jetson_nano_demo/pipeline_C_lda_ls
 **Thesis framing supported by the current results:** in-distribution accuracy saturates (on host, logistic regression
 matches every deep pipeline; on power, gradient boosting beats them). LDA's value is efficiency on high-dimensional data
 (220 → 3 host features, a 1,378-parameter LSTM at 1.8 ms on Jetson Nano and 3.6 ms on Raspberry Pi 4), but it
-significantly lowers F1 on the 4-feature power data. Generalisation across operating states (idle ↔ charging) and to
+significantly lowers F1 on the 4-feature power data and about doubles the false-positive rate on network. Generalisation across operating states (idle ↔ charging) and to
 unseen Recon/DoS/Backdoor families is the open problem.

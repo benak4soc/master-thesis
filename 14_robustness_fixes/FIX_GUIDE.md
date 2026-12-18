@@ -19,7 +19,7 @@ those numbers changed and are corrected here.
 | # | Gap | Severity | Status | Script / change |
 |---|-----|----------|--------|-----------------|
 | 1 | Network timestamps leak the label | 🔴 critical | ✅ fixed; network A–E retrained without them | `02_network_drop_leaky.py`, patch in `prepare_network_sequences.py` |
-| 2 | Network test has only 7 benign windows | 🔴 critical | ⚠️ open: needs the full raw EVSE-A data | §2 |
+| 2 | Network test has only 7 benign windows | 🔴 critical | ✅ fixed: rebuilt from full raw EVSE-A, 46 benign test flows | `nwtrafficpreprocessing.py` §8b, `prepare_network_sequences.py`, `07_network_benign_breakdown.py` |
 | 3 | No classical baselines | 🔴 critical | ✅ | `03_classical_baselines.py` |
 | 4 | Single-session benign → test = same recording | 🔴 critical | ✅ measured (state it as a limitation) | `04_generalisation_tests.py` |
 | 5 | One seed only | 🟠 major | ✅ 10 seeds, all modalities | `05_multiseed_pipelines.py` |
@@ -49,18 +49,20 @@ tell the model which capture file a flow came from, and each file is one label.
 "application_is_guessed", "application_confidence",
 ```
 
-Because the full raw EVSE-A capture is not in the repo, `fixes/02_network_drop_leaky.py` drops the
-columns from the existing windows (identical result, since StandardScaler works per column) and re-fits
-PCA/LDA on train only → `fixes_out/network_noleak/` (71 → 58 features; PCA 14, LDA 2 components).
+The network sequences are now rebuilt from the full raw EVSE-A data (§2), so the columns never enter
+`feature_columns`. `fixes/02_network_drop_leaky.py` still produces `fixes_out/network_noleak/` (the input
+of the training and plotting scripts): on the rebuilt windows it drops nothing and only re-fits PCA/LDA on
+train (58 features; PCA 14, LDA 2 components). On the old windows it dropped the 13 columns directly
+(identical result, since StandardScaler works per column).
 
-**Network A–E were retrained on these windows**
-(`python 04_model_training/train_network_pipelines_A_to_E.py`, default input is `network_noleak`)
-→ `07_results_and_models/models/network_EVSE_A_noleak/`. The old leaky models are kept only for
-reference in `07_results_and_models/models/superseded/` and are excluded from `all_pipeline_results.csv`.
+**Network A–E were retrained** (`python 04_model_training/train_network_pipelines_A_to_E.py`)
+→ `07_results_and_models/models/network_EVSE_A_noleak/`. The old leaky models, and the first no-leak
+models on the 7-benign split, are kept only for reference in `07_results_and_models/models/superseded/` and
+are excluded from `all_pipeline_results.csv`. (`fixes_out/leakage_audit_network.csv` is the audit of the
+old leaky windows and documents the finding.)
 
-**Result.** Scores stay ~100% (10 seeds: F1 0.998–1.000, FPR 0), but the strongest single features are now
-behavioural (`dst2src_packets`, `*_ack_packets`, reply packet sizes: floods and scans get no or abnormal
-replies; `fixes_out/leakage_audit_network_noleak.csv`).
+**Result.** No single feature reaches 0.99 balanced accuracy any more; the strongest are packet-size
+features (`bidirectional_mean_ps`, `src2dst_max_ps`: 0.945; `fixes_out/leakage_audit_network_noleak.csv`).
 
 **Thesis text.**
 > "Absolute flow timestamps and port/tunnel identifiers were excluded from the model input because a
@@ -72,23 +74,51 @@ Include the audit tables (`fixes_out/leakage_audit_*.csv`) as an appendix.
 
 ---
 
-## 2. Network: too few benign windows (still open)
+## 2. Network: too few benign windows (fixed)
 
 **Problem.** Test = 7 benign vs 924 attack windows, all 7 from `EVSE-A-idle-benign.csv`. A FPR of 0/7
 has a 95% Wilson CI of **[0%, 35%]**. No claim about false alarms is possible.
 
-**What is already in the code:** `prepare_network_sequences.py` uses `WINDOW_SIZE = 1` (flow-level),
-which gives ~5× more benign samples. It needs the full raw EVSE-A data (not in the repo) to be re-run:
-`prepare_network_sequences.py` → `prepare_network_dr_sequences.py` →
-`train_network_pipelines_A_to_E.py --seq-root 09_processed_datasets/processed_EVSE_A/sequences`.
+**Why more raw data alone does not help.** The full EVSE-A capture (`10_raw_data/network_traffic_EVSE_A/`,
+not in git, 228 MB) has only **82** flows in its two benign files (14 charging, 68 idle).
 
-Further options: split each benign file chronologically so idle and charging benign appear in val/test;
-leave-one-file-out for attack files; lower `MAX_ATTACK_PER_GROUP`; always report FPR with its CI and
-benign count (`fx_common.binary_report()` does this).
+**Fix (three parts).**
+1. **Background relabelling** (`02_preprocessing/nwtrafficpreprocessing.py`, section 8b). Every attack
+   capture also contains the charger's own traffic: TLS to its cloud backend (162.159.140.98,
+   172.66.0.96), DNS/DHCP to the gateway (192.168.137.1), and some mDNS/SSDP from other LAN hosts. A flow is
+   kept as attack only if it involves an attacker (`192.168.137.85`; `192.168.137.48` for the UDP flood)
+   or is self-addressed (src = dst, the LAND / "synonymous IP" attack). The other **144** flows were
+   labelled attack only because of the file name; they are now benign (`Label_source =
+   attack_capture_background`). Benign total: **226** flows. Set `RELABEL_BACKGROUND = False` to get the
+   old labels back.
+2. **Window 1** (flow-level) in `prepare_network_sequences.py`.
+3. **Benign split 60/20/20, chronological inside each capture** (captures with < 5 benign flows go to one
+   split as a whole, drawn 60/20/20). Attack flows keep the session-aware 70/15/15 split by capture file.
 
-Until then, present network as a **supplementary** modality:
-> "The EVSE-A benign capture yields only 7 benign test windows, so network false-positive rates cannot
-> be estimated reliably (95% CI 0–35%)."
+**Result** (`09_processed_datasets/processed_EVSE_A/sequences/sequence_config.json`):
+
+| Split | Benign (benign capture + background) | Attack |
+|---|---|---|
+| train | 134 (48 + 86) | 5,085 |
+| val | 46 (17 + 29) | 1,146 |
+| test | **46 (17 + 29)** | 1,769 |
+
+10 seeds (`fixes_out/multiseed_network_noleak_summary.csv`): F1 0.998–0.999, attack recall ≥ 0.998, but
+**FPR 4.3% (A, E), 5.7% (B), 8.3–8.5% (C, D)**; Wilson 95% CI for 2/46 = [1.2%, 14.5%].
+`fixes/07_network_benign_breakdown.py` → `fixes_out/network_benign_breakdown.csv`: every false positive is
+a background flow from a flood capture (`*-syn-flood`, `charging-udp-flood`); 0/17 benign-capture flows
+are flagged. That is plausible (normal TLS sessions degraded by the flood) but it also means the relabelled
+flows are the harder benign class, so report both rows.
+
+The old 7-benign outputs are in `fixes_out/superseded_7benign/` and `models/superseded/network_EVSE_A_noleak_7benign/`.
+
+**Thesis text.**
+> "EVSE-A provides only 82 benign flows. Background flows inside the attack captures that do not involve
+> the attacker host (n = 144) were relabelled as benign, and benign flows were split chronologically
+> 60/20/20 within each capture, giving 46 benign test flows. All pipelines detect ≥ 99.8% of attack flows,
+> but flag 4–8% of benign flows (95% CI for 2/46: 1.2–14.5%), all of them charger traffic recorded during
+> flooding attacks. Network false-positive rates therefore remain imprecise, and the modality is reported
+> as supporting evidence."
 
 ---
 
@@ -103,11 +133,13 @@ Feature spaces: raw / PCA / LDA, all fitted on train only. Same test windows as 
 |---|---|---|---|---|---|---|
 | Host | LogReg (raw 220), also LDA-clf on LDA(3) | **1.000** | 0.000 [0, 0.012] | A, C, D | 1.0000 ± 0 | 0 |
 | Power | **HGB (raw 4)** | **0.996** | **0.021** [0.014, 0.033] | B PCA-LSTM | 0.9900 ± 0.0008 | 0.026 ± 0.002 |
-| Network (no leak) | LogReg / RF / HGB (raw 58) | 1.000 | 0.000 [0, **0.354**] | D, E | 1.0000 ± 0 | 0 |
+| Network (no leak, 46 benign) | LogReg (raw 58; also PCA 14) | 0.9989 | 0.043 [0.012, 0.145] | A, E | 0.9992 ± 0 | 0.043 |
 
 **What this means.**
 - On host, linear models are already perfect, so the deep models do not win on accuracy.
 - On power, gradient boosting beats every deep pipeline on F1 and FPR.
+- On network, LogReg matches the best deep pipelines; HGB gets the top F1 (0.9992) with FPR 0.065, and
+  LDA used as the classifier has the highest FPR (0.13).
 
 **How to frame it:**
 > "Detection quality saturates for linear and non-linear models alike on the host modality; the
@@ -218,8 +250,18 @@ stable. Train time per run: C 1.9 ± 0.4 s vs E 6.4 ± 0.4 s.
 three times the FPR). B (PCA, 1 feature) is best and cheapest. Write this plainly; it supports the
 point that LDA's benefit is specific to the high-dimensional host modality (§9).
 
-**Network, no leak (10 seeds):** all pipelines F1 ≥ 0.998, FPR 0 (on 7 benign windows). D and E are
-statistically above C (p = 0.016) but the difference is 0.0005 F1, which is not practically meaningful.
+**Network, no leak, rebuilt split (10 seeds, 46 benign test flows):**
+
+| Pipeline | Feat. | Params | F1 | FPR | ΔF1 vs C [95% CI] | Wilcoxon p |
+|---|---|---|---|---|---|---|
+| A LSTM | 58 | 31,874 | 0.9992 ± 0.0000 | **0.043 ± 0.000** | +0.0011 [+0.0010, +0.0012] | 0.002 |
+| B PCA-LSTM | 14 | 20,610 | 0.9989 ± 0.0002 | 0.057 ± 0.011 | +0.0008 [+0.0006, +0.0010] | 0.002 |
+| C LDA-LSTM | 2 | 17,538 | 0.9981 ± 0.0001 | 0.083 ± 0.009 | – | – |
+| D LDA-BiLSTM | 2 | 35,074 | 0.9981 ± 0.0001 | 0.085 ± 0.007 | −0.0000 [−0.0001, +0.0000] | 1.00 |
+| E CNN-BiLSTM-Attn | 58 | 94,658 | 0.9992 ± 0.0000 | **0.043 ± 0.000** | +0.0011 [+0.0010, +0.0012] | 0.002 |
+
+→ As on power, the LDA pipelines are significantly worse, and the gap is in benign flows (FPR about twice
+that of A and E). E only matches the plain LSTM. (On the old 7-benign split all pipelines showed FPR 0.)
 
 Table format for the thesis:
 
@@ -323,13 +365,19 @@ on the Nano and the Pi.)
 
 ```bash
 pip install -r requirements.txt
+# network data (needs the full EVSE-A CSVs in 10_raw_data/network_traffic_EVSE_A/)
+python 02_preprocessing/nwtrafficpreprocessing.py
+python 03_sequence_preparation/prepare_network_sequences.py
+python 03_sequence_preparation/prepare_network_dr_sequences.py
 F=14_robustness_fixes/fixes
 python $F/01_leakage_audit.py
 python $F/02_network_drop_leaky.py
 python $F/01_leakage_audit.py --seq-dir 14_robustness_fixes/fixes_out/network_noleak
-python $F/03_classical_baselines.py
+python $F/03_classical_baselines.py                 # --modalities network_noleak to redo one modality
 python $F/04_generalisation_tests.py
 for m in host power network_noleak; do python $F/05_multiseed_pipelines.py --modality $m; done
 python 04_model_training/train_network_pipelines_A_to_E.py
+python $F/07_network_benign_breakdown.py
 python 05_evaluation_plotting/export_pipeline_results_csv.py
+python 05_evaluation_plotting/generate_thesis_figures.py   # --only network to redo one modality
 ```

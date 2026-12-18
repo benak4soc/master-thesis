@@ -30,9 +30,12 @@ import time
 
 import numpy as np
 
+# Repo root when run from the repo; on a device the defaults are overridden by flags.
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 ap = argparse.ArgumentParser()
-ap.add_argument("--model-dir", default="11_jetson_nano_demo/pipeline_C_lda_lstm")
-ap.add_argument("--raw-windows", default="13_rpi4_algorithm_dashboard/host_lda_lstm/test_windows_raw.npz",
+ap.add_argument("--model-dir", default=os.path.join(REPO, "11_jetson_nano_demo", "pipeline_C_lda_lstm"))
+ap.add_argument("--raw-windows", default=os.path.join(REPO, "11_jetson_nano_demo", "pipeline_C_lda_lstm", "test_windows_raw.npz"),
                 help="npz with X (N,10,220) UNSCALED counters and y / y_binary")
 ap.add_argument("--device-name", default=platform.node())
 ap.add_argument("--provider", default="CPUExecutionProvider")

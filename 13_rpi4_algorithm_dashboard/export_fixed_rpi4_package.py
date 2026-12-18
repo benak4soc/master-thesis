@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(REPO, "04_model_training"))
 sys.path.insert(0, os.path.join(REPO, "13_rpi4_algorithm_dashboard"))
 
 # Prefer fixed tuned checkpoint from rebuild_edge_package
-CKPT = os.path.join(REPO, "models", "pipeline_C_lda_lstm_tuned", "best_lstm.pt")
+CKPT = os.path.join(REPO, "07_results_and_models", "models", "pipeline_C_lda_lstm_tuned", "best_lstm.pt")
 HOST = os.path.join(REPO, "09_processed_datasets", "processed_EVSE_B_Host")
 SEQ = os.path.join(HOST, "sequences")
 SCALER_PATH = os.path.join(SEQ, "scaler.joblib")

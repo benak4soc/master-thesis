@@ -12,8 +12,8 @@
   },
   "Recon": {
     "n": 311,
-    "detected": 309,
-    "missed": 2,
-    "detection_rate": 0.9935691318327974
+    "detected": 310,
+    "missed": 1,
+    "detection_rate": 0.9967845659163987
   }
 }

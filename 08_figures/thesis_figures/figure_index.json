@@ -52,10 +52,10 @@
       ]
     },
     "network": {
-      "accuracy": 1.0,
-      "precision_macro": 1.0,
-      "recall_macro": 1.0,
-      "f1_macro": 1.0,
+      "accuracy": 0.9989258861439313,
+      "precision_macro": 0.9583333333333334,
+      "recall_macro": 0.9989281886387996,
+      "f1_macro": 0.9772410091250672,
       "classes": [
         "Benign",
         "Recon",

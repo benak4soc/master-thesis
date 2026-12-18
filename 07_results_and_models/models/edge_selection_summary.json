@@ -1,5 +1,6 @@
 {
   "selected_pipeline": "C_LDA_LSTM_tuned",
+  "selection_rule": "Host A-E tie on detection (10 seeds); choose fewest features, then fewest parameters -> Pipeline C. See 01_documentation/METHODOLOGY_ALGORITHM.md Phase G.",
   "best_config": {
     "hidden_size": 16,
     "num_layers": 1,
@@ -13,15 +14,39 @@
     "f1": 1.0,
     "roc_auc": 1.0
   },
-  "pytorch_latency_ms_cpu": 0.3953530004946515,
+  "test_windows": {
+    "benign": 330,
+    "attack": 478
+  },
+  "data_version": "host labels after Attack-name-first fix (idle tcp-flood = DoS)",
   "onnx_model_size_bytes": 7180,
-  "pt_model_size_bytes": 8877,
   "onnx_model_size_kb": 7.01,
-  "jetson_todo": [
-    "Copy jetson_deploy/pipeline_C_lda_lstm to Jetson",
-    "pip install numpy joblib scikit-learn onnxruntime",
-    "python jetson_infer.py --demo",
-    "Optional: trtexec --onnx=lda_lstm.onnx --saveEngine=lda_lstm.trt --fp16",
-    "Record CPU/GPU/RAM/power on Jetson"
+  "edge_measured": [
+    {
+      "device": "Jetson Nano 4GB MAXN fixed",
+      "backend": "torch",
+      "latency_ms_p50": 1.831,
+      "latency_ms_p99": 1.946,
+      "throughput_batch1_win_s": 548.6,
+      "test_accuracy_on_device": 1.0,
+      "n_test_windows": 808,
+      "source": "14_robustness_fixes/fixes_out/edge_benchmark_Jetson_Nano_4GB_MAXN_fixed.json"
+    },
+    {
+      "device": "RPi4 4GB",
+      "backend": "numpy",
+      "latency_ms_p50": 3.552,
+      "latency_ms_p99": 3.714,
+      "throughput_batch1_win_s": 281.0,
+      "test_accuracy_on_device": 1.0,
+      "n_test_windows": 808,
+      "source": "14_robustness_fixes/fixes_out/edge_benchmark_RPi4_4GB.json"
+    }
+  ],
+  "tuning_recheck": "Re-running the 72-config grid on the fixed data selects hidden 16 / 2 layers (3,554 params); the deployed 1-layer model also reaches test F1 1.000. See pipeline_C_lda_lstm_tuned/tuning_results_recheck_fixed_labels.json.",
+  "not_measured": [
+    "power draw (W)",
+    "Jetson GPU utilisation",
+    "TensorRT engine"
   ]
 }

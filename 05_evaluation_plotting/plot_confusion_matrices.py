@@ -23,12 +23,18 @@ import torch
 from torch.utils.data import DataLoader, TensorDataset
 from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
 
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "04_model_training"))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # model_plot_config etc.
 from lstm_common import build_model
 from model_plot_config import MODEL_REGISTRY, iter_available_models
 
 warnings.filterwarnings("ignore")
 
-OUT_DIR = os.path.join("figures", "confusion_matrices")
+OUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "08_figures", "figures", "confusion_matrices"
+)
 LABELS = ["Benign", "Attack"]
 
 

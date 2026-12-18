@@ -2,7 +2,7 @@
   "pipeline": "C_LDA_LSTM_edge_h16",
   "model_type": "lstm",
   "device": "cpu",
-  "seq_dir": "D:\\HDBW\\3rd sem\\project\\master-thesis\\09_processed_datasets\\processed_EVSE_B_Host\\sequences\\lda_multiclass",
+  "seq_dir": "09_processed_datasets/processed_EVSE_B_Host/sequences/lda_multiclass",
   "n_params": 1378,
   "window_features_shape": {
     "timesteps": 10,

@@ -1,206 +1,225 @@
 # Robustness Fix Guide — EVSE Attack Detection Thesis
 
-This guide closes the evaluation gaps in the current repo. Every fix comes with
-a script in `fixes/`, the exact command to run it, the result it gave on the data
-already in the repo, and what to write in the thesis.
+This guide closes the evaluation gaps in the repo. Every fix has a script in `fixes/`, the exact
+command, the result it gives **on the data currently in the repo**, and what to write in the thesis.
 
-> All scripts run from the **repo root**, read `09_processed_datasets/`, and
-> write only to `fixes_out/`. Nothing original is overwritten.
+> All scripts live in `14_robustness_fixes/fixes/`, read `09_processed_datasets/`, and write only to
+> `14_robustness_fixes/fixes_out/`. They resolve paths from their own location.
 >
 > ```bash
 > pip install -r requirements.txt
-> python fixes/01_leakage_audit.py
+> python 14_robustness_fixes/fixes/01_leakage_audit.py
 > ```
 
-| # | Gap | Severity | Script / change | Time |
-|---|-----|----------|-----------------|------|
-| 1 | Network timestamps leak the label | 🔴 critical | `fixes/02_network_drop_leaky.py` + patch in `prepare_network_sequences.py` | 1 h |
-| 2 | Network test has only 7 benign windows | 🔴 critical | §2 (re-split, report FPR CI) | 2–4 h |
-| 3 | No classical baselines | 🔴 critical | `fixes/03_classical_baselines.py` | 30 min |
-| 4 | Single-session benign → test = same recording | 🔴 critical | `fixes/04_generalisation_tests.py` | 30 min |
-| 5 | One seed only | 🟠 major | `fixes/05_multiseed_pipelines.py` | 1–3 h (CPU) |
-| 6 | No per-family results | 🟠 major | built into scripts 03/04/05 | – |
-| 7 | Stride-1 window overlap | 🟠 major | `--non-overlap` in 05, part (c) of 04 | – |
-| 8 | `tcp-flood` labelled Recon | 🟡 minor | patch in `hosteventspreprocessing.py` | 10 min |
+**Data version.** All numbers below were produced on the host data *after* the Attack-name-first label
+fix (§8): host test = 330 benign / 478 attack windows (808), host PCA = 21 components. Earlier versions
+of this guide quoted results from the pre-fix data (843 windows, PCA 26) and single seeds; several of
+those numbers changed and are corrected here.
+
+| # | Gap | Severity | Status | Script / change |
+|---|-----|----------|--------|-----------------|
+| 1 | Network timestamps leak the label | 🔴 critical | ✅ fixed; network A–E retrained without them | `02_network_drop_leaky.py`, patch in `prepare_network_sequences.py` |
+| 2 | Network test has only 7 benign windows | 🔴 critical | ⚠️ open: needs the full raw EVSE-A data | §2 |
+| 3 | No classical baselines | 🔴 critical | ✅ | `03_classical_baselines.py` |
+| 4 | Single-session benign → test = same recording | 🔴 critical | ✅ measured (state it as a limitation) | `04_generalisation_tests.py` |
+| 5 | One seed only | 🟠 major | ✅ 10 seeds, all modalities | `05_multiseed_pipelines.py` |
+| 6 | No per-family results | 🟠 major | ✅ | built into 03/04/05 |
+| 7 | Stride-1 window overlap | 🟠 major | ✅ measured | part (c) of 04, `--non-overlap` in 05 |
+| 8 | `tcp-flood` labelled Recon | 🟡 minor | ✅ fixed and data regenerated | `hosteventspreprocessing.py` |
 | 9 | LDA on power does not reduce (4→4) | 🟡 wording | thesis text only | – |
-| 10 | No on-device numbers | 🟠 major | `fixes/06_edge_benchmark.py` on Jetson + RPi4 | 2 h |
-| 11 | Reproducibility (paths, deps, raw data) | 🟡 minor | `requirements.txt`, §11 | 1 h |
+| 10 | No on-device numbers | 🟠 major | ✅ Jetson Nano + RPi4 measured | `06_edge_benchmark*.py` |
+| 11 | Reproducibility (paths, deps, raw data) | 🟡 minor | ✅ | `requirements.txt`, repo-relative paths |
 
 ---
 
 ## 1. Network: remove leaky columns
 
-**Problem.** A decision stump on `dst2src_first_seen_ms` alone gets 100% test
-accuracy (14 single features reach 100%). Absolute timestamps tell the model
-which capture file a flow came from, and each file is one label.
+**Problem.** A decision stump on `dst2src_first_seen_ms` alone gets 100% test accuracy (22 single
+features reach ≥ 99% balanced accuracy, `fixes_out/leakage_audit_network.csv`). Absolute timestamps
+tell the model which capture file a flow came from, and each file is one label.
 
-**Fix (already applied on branch `robustness-fixes`).** Add the columns to
-`METADATA` in `03_sequence_preparation/prepare_network_sequences.py`. They stay
-in the dataframe for sorting but no longer go into the model:
+**Fix.** The 13 columns are in `METADATA` in `03_sequence_preparation/prepare_network_sequences.py`
+(still used for sorting, never as model input):
 
 ```python
-METADATA = [ ...,
-    "bidirectional_first_seen_ms", "bidirectional_last_seen_ms",
-    "src2dst_first_seen_ms", "src2dst_last_seen_ms",
-    "dst2src_first_seen_ms", "dst2src_last_seen_ms",
-    "src_port", "dst_port", "vlan_id", "tunnel_id", "ip_version",
-    "application_is_guessed", "application_confidence",
-]
+"bidirectional_first_seen_ms", "bidirectional_last_seen_ms",
+"src2dst_first_seen_ms", "src2dst_last_seen_ms",
+"dst2src_first_seen_ms", "dst2src_last_seen_ms",
+"src_port", "dst_port", "vlan_id", "tunnel_id", "ip_version",
+"application_is_guessed", "application_confidence",
 ```
 
-Then rerun `prepare_network_sequences.py` → `prepare_network_dr_sequences.py`
-→ `train_network_pipelines_A_to_E.py`.
+Because the full raw EVSE-A capture is not in the repo, `fixes/02_network_drop_leaky.py` drops the
+columns from the existing windows (identical result, since StandardScaler works per column) and re-fits
+PCA/LDA on train only → `fixes_out/network_noleak/` (71 → 58 features; PCA 14, LDA 2 components).
 
-**Quick path without raw data.** `python fixes/02_network_drop_leaky.py` drops
-the columns from the existing windows (identical result, since StandardScaler
-works per column) and re-fits PCA/LDA → `fixes_out/network_noleak/`.
+**Network A–E were retrained on these windows**
+(`python 04_model_training/train_network_pipelines_A_to_E.py`, default input is `network_noleak`)
+→ `07_results_and_models/models/network_EVSE_A_noleak/`. The old leaky models are kept only for
+reference in `07_results_and_models/models/superseded/` and are excluded from `all_pipeline_results.csv`.
 
-**Result.** 71 → 58 features; PCA 14 comps, LDA 2 comps. Scores are **still
-~100%**, but the remaining 1.0 features are now behavioural (`dst2src_packets`,
-`*_ack_packets`, packet-size stats: floods and scans get no or abnormal replies).
-That is a legitimate signal. Only the timestamp version was invalid.
+**Result.** Scores stay ~100% (10 seeds: F1 0.998–1.000, FPR 0), but the strongest single features are now
+behavioural (`dst2src_packets`, `*_ack_packets`, reply packet sizes: floods and scans get no or abnormal
+replies; `fixes_out/leakage_audit_network_noleak.csv`).
 
 **Thesis text.**
-> "Absolute flow timestamps and port/tunnel identifiers were excluded from the
-> model input because a leakage audit (single-feature decision stumps) showed
-> that they identify the capture file and thus the label. After exclusion, the
-> strongest single features are reply-direction packet counts, which reflect
-> attack behaviour."
+> "Absolute flow timestamps and port/tunnel identifiers were excluded from the model input because a
+> leakage audit (single-feature decision stumps) showed that they identify the capture file and thus
+> the label. After exclusion, the strongest single features are reply-direction packet counts, which
+> reflect attack behaviour."
 
-Always include the audit (`fixes_out/leakage_audit_*.csv`) as an appendix table.
-It is the evidence a reviewer looks for.
+Include the audit tables (`fixes_out/leakage_audit_*.csv`) as an appendix.
 
 ---
 
-## 2. Network: too few benign windows
+## 2. Network: too few benign windows (still open)
 
-**Problem.** Test = 7 benign vs 924 attack, all 7 from `EVSE-A-idle-benign.csv`.
-Benign *charging* (5 windows) appears only in train. A FPR of 0/7 has a 95% CI
-of **[0%, 35%]** (Wilson). No claim about false alarms is possible.
+**Problem.** Test = 7 benign vs 924 attack windows, all 7 from `EVSE-A-idle-benign.csv`. A FPR of 0/7
+has a 95% Wilson CI of **[0%, 35%]**. No claim about false alarms is possible.
 
-**Fixes, best first:**
+**What is already in the code:** `prepare_network_sequences.py` uses `WINDOW_SIZE = 1` (flow-level),
+which gives ~5× more benign samples. It needs the full raw EVSE-A data (not in the repo) to be re-run:
+`prepare_network_sequences.py` → `prepare_network_dr_sequences.py` →
+`train_network_pipelines_A_to_E.py --seq-root 09_processed_datasets/processed_EVSE_A/sequences`.
 
-1. **Flow-level evaluation (window = 1).** Network flows are already aggregated
-   records, so windows of 5 consecutive flows add little. Use `WINDOW_SIZE = 1`
-   in `prepare_network_sequences.py`. That gives ~5× more benign samples.
-2. **Chronological split of EACH benign file separately**, so both idle and
-   charging benign show up in val and test. In the "rare group" branch of the
-   split, the code already splits per session; with window 1 every session has
-   enough rows.
-3. **Leave-one-file-out (GroupKFold over `source_file`)** for attack files, with
-   benign flows split by time. Report mean ± std over folds.
-4. **Lower `MAX_ATTACK_PER_GROUP`** (e.g. 4000 → 500) so the class ratio is not
-   130:1. Report balanced accuracy.
-5. **Always report FPR with a 95% CI and the benign count.**
-   `fx_common.binary_report()` does this (`fpr_ci95_low/high`, `n_benign_test`).
+Further options: split each benign file chronologically so idle and charging benign appear in val/test;
+leave-one-file-out for attack files; lower `MAX_ATTACK_PER_GROUP`; always report FPR with its CI and
+benign count (`fx_common.binary_report()` does this).
 
-If benign stays this small, present network as a **supplementary** modality
-and say so: "the EVSE-A benign capture contains only N flows, so network FPR
-cannot be estimated reliably."
+Until then, present network as a **supplementary** modality:
+> "The EVSE-A benign capture yields only 7 benign test windows, so network false-positive rates cannot
+> be estimated reliably (95% CI 0–35%)."
 
 ---
 
 ## 3. Classical baselines
 
-`python fixes/03_classical_baselines.py` → `fixes_out/classical_baselines.csv`
+`python 14_robustness_fixes/fixes/03_classical_baselines.py` → `fixes_out/classical_baselines.csv`
 
-Models: LDA used as the classifier, Logistic Regression, Random Forest,
-HistGradientBoosting. Feature spaces: raw / PCA / LDA, all fitted on train only.
+Models: LDA used as the classifier, Logistic Regression, Random Forest, HistGradientBoosting.
+Feature spaces: raw / PCA / LDA, all fitted on train only. Same test windows as A–E.
 
-**Results (test set, same windows as A–E):**
-
-| Modality | Best classical | F1 | FPR [95% CI] | Best deep (current repo) | F1 |
-|---|---|---|---|---|---|
-| Host | LogReg (raw 220) | **1.000** | 0.000 [0, 0.012] | all A–E | 1.000 |
-| Host | LDA-clf on LDA(3) | **1.000** | 0.000 | C LDA-LSTM | 1.000 |
-| Power | **HGB (raw 4)** | **0.996** | **0.021** [0.014, 0.033] | A LSTM | 0.990 (FPR 0.045) |
-| Network (no leak) | LogReg / RF | 1.000 | 0.000 [0, **0.354**] | – | – |
+| Modality | Best classical | F1 | FPR [95% CI] | Best deep (10 seeds) | F1 | FPR |
+|---|---|---|---|---|---|---|
+| Host | LogReg (raw 220), also LDA-clf on LDA(3) | **1.000** | 0.000 [0, 0.012] | A, C, D | 1.0000 ± 0 | 0 |
+| Power | **HGB (raw 4)** | **0.996** | **0.021** [0.014, 0.033] | B PCA-LSTM | 0.9900 ± 0.0008 | 0.026 ± 0.002 |
+| Network (no leak) | LogReg / RF / HGB (raw 58) | 1.000 | 0.000 [0, **0.354**] | D, E | 1.0000 ± 0 | 0 |
 
 **What this means.**
-- On host, *any* model is perfect, so the deep models don't win on accuracy.
-- On power, gradient boosting **beats every deep pipeline** and halves the FPR.
+- On host, linear models are already perfect, so the deep models do not win on accuracy.
+- On power, gradient boosting beats every deep pipeline on F1 and FPR.
 
-**How to frame it (this makes the thesis stronger):**
-> "Detection quality saturates for linear and non-linear models alike on the
-> host modality; the contribution of LDA is therefore efficiency: 220 → 3 input
-> features and a 1.4k-parameter LSTM with no loss in F1. On the low-dimensional
-> power modality, tree ensembles outperform the temporal models, indicating that
-> temporal modelling is not the limiting factor there."
+**How to frame it:**
+> "Detection quality saturates for linear and non-linear models alike on the host modality; the
+> contribution of LDA is therefore efficiency: 220 → 3 input features and a 1.4k-parameter LSTM with no
+> loss in F1. On the low-dimensional power modality, tree ensembles outperform the temporal models,
+> indicating that temporal modelling is not the limiting factor there."
 
-Add the classical rows to **every** results table, next to A–E.
+Add the classical rows to every results table, next to A–E.
 
 ---
 
 ## 4. Generalisation tests (the most important new chapter)
 
-`python fixes/04_generalisation_tests.py` → `fixes_out/generalisation_tests.csv`
+`python 14_robustness_fixes/fixes/04_generalisation_tests.py`
+→ `fixes_out/generalisation_tests.csv` (every run) and `fixes_out/generalisation_tests_summary.csv`
+(mean ± std). LDA is re-fitted on each training set. The LDA-LSTM (h16) runs over **5 seeds**
+(`--seeds`); LogReg and HGB are deterministic. A single seed was not enough: one-seed results moved by
+up to ±0.3 in recall between runs, so always quote the 5-seed mean ± std.
 
-Three tests, each re-fitting LDA on its own training set:
-
-### (a) Cross-condition: train on idle → test on charging (and reverse)
+### (a) Cross-condition: train on one operating state, test on the other
 
 | Host | F1 | FPR | Recon | DoS | Crypto |
 |---|---|---|---|---|---|
-| LDA-LSTM idle→charging | **0.64** | 0.00 | 0.92 | 0.98 | **0.00** |
-| LDA-LSTM charging→idle | **0.65** | 0.00 | **0.02** | **0.01** | 0.99 |
-| HGB idle→charging | 0.80 | **1.00** | 1.0 | 1.0 | 1.0 |
+| LDA-LSTM idle→charging | 0.79 ± 0.01 | **1.00** | 0.96 | 0.95 | 1.00 |
+| LogReg idle→charging | 0.54 | 0.00 | 0.57 | 1.00 | **0.01** |
+| HGB idle→charging | 0.80 | **1.00** | 1.00 | 1.00 | 1.00 |
+| LDA-LSTM charging→idle | 0.70 ± 0.08 | 0.00 | **0.03** | **0.22 ± 0.35** | 0.99 |
+| HGB charging→idle | 0.62 | 0.02 | 0.17 | 0.41 | 0.64 |
 
 | Power | F1 | FPR |
 |---|---|---|
-| all models idle→charging | 0.85 | **~1.00** (charging current looks like an attack) |
-| all models charging→idle | 0.41 | 0.00 (Recon 0%, Backdoor ~2%) |
+| all models idle→charging | 0.85 | **≈ 1.00** (charging current looks like an attack) |
+| all models charging→idle | 0.41 | 0.00 (Recon 0%, Backdoor 2–4%) |
 
-→ **The 100% does not carry over to an unseen operating state.** The models learn
-"what this state looks like", not just the attack. This is the main honest
-finding, and a real contribution: *train on both states, or normalise per state*.
+→ **The 100% does not carry over to an unseen operating state.** Trained on idle only, the host
+LDA-LSTM flags *every* benign charging window as an attack; trained on charging only, it misses almost
+all idle Recon and most idle DoS. The models learn "what this state looks like", not just the attack.
+Main honest finding: *train on both states, or normalise per state*.
 
-**Follow-up worth doing:** per-state normalisation (fit one scaler per `State`,
-or add `State` as an input feature) and rerun test (a).
+**Follow-up worth doing:** per-state normalisation (one scaler per `State`, or `State` as an input
+feature) and rerun test (a).
 
 ### (b) Leave-one-family-out (closest to zero-day)
 
+Recall on the never-seen family (LDA-LSTM: mean ± std over 5 seeds):
+
 | Unseen family | Host LDA-LSTM | Host HGB | Power LDA-LSTM | Power HGB |
 |---|---|---|---|---|
-| Recon | 0.65 | 0.82 | 0.96 | 1.00 |
-| DoS | 0.36 | 0.96 | 0.99 | 1.00 |
-| Cryptojacking | **1.00** | 0.90 | 1.00 | 1.00 |
-| Backdoor | – | – | **0.12** | 0.34 |
+| Recon | **0.10 ± 0.15** | 0.81 | 0.89 ± 0.11 | 1.00 |
+| DoS | 0.36 ± 0.15 | 0.92 | 1.00 | 1.00 |
+| Cryptojacking | **1.00** | 0.87 | 1.00 | 1.00 |
+| Backdoor | – | – | **0.14 ± 0.03** | 0.34 |
 
-(values = recall on the never-seen family; benign FPR stays ≤ 7%)
+Benign FPR for LDA-LSTM and HGB stays ≤ 3% on host and ≤ 11% on power in every run (LogReg reaches 33% on power).
 
-→ Cryptojacking on host and most power attacks are detected without being trained
-on. DoS (host) and Backdoor (power) are not. Report this table as is.
+→ Unseen host Cryptojacking is always detected (LogReg: 0%), and most unseen power attacks are detected.
+Unseen host Recon and DoS, and unseen power Backdoor, are mostly missed. On host, HGB generalises better
+than LDA-LSTM to unseen Recon/DoS. Report this table as is.
 
 ### (c) Non-overlapping windows (stride = window)
 
 | | Host F1 / FPR | Power F1 / FPR |
 |---|---|---|
-| LDA-LSTM | 1.000 / 0.000 | **0.939 / 0.244** |
+| LDA-LSTM | 0.994 ± 0.009 / 0.000 | **0.918 ± 0.012 / 0.196 ± 0.034** |
 | HGB | 1.000 / 0.000 | 0.989 / 0.067 |
 
-→ Host is unaffected (overlap is not why host is 100%). On power, LSTM FPR rises
-from ~9% to 24% with 10× fewer and independent windows. Stride-1 overlap was
-inflating the power results.
+→ Host is essentially unaffected (overlap is not why host is ~100%). On power, the LSTM FPR rises from
+~8% (overlapping, 10 seeds) to ~20% with 10× fewer, independent windows: stride-1 overlap inflates the
+power results.
 
 ---
 
 ## 5. Multiple seeds
 
 ```bash
-python fixes/05_multiseed_pipelines.py --modality host
-python fixes/05_multiseed_pipelines.py --modality power          # ~40 min CPU, GPU faster
-python fixes/05_multiseed_pipelines.py --modality power --non-overlap
-python fixes/05_multiseed_pipelines.py --modality network_noleak
+F=14_robustness_fixes/fixes
+python $F/05_multiseed_pipelines.py --modality host            # 10 seeds by default
+python $F/05_multiseed_pipelines.py --modality power           # ~1 h on 2 CPU cores
+python $F/05_multiseed_pipelines.py --modality network_noleak
+# split a slow modality over processes; the summary merges all parts:
+python $F/05_multiseed_pipelines.py --modality power --pipelines A_LSTM B_PCA-LSTM C_LDA-LSTM --part _p1
+python $F/05_multiseed_pipelines.py --modality power --pipelines D_LDA-BiLSTM E_CNN-BiLSTM-Attn --part _p2
 ```
 
-Outputs `*_runs.csv` and `*_summary.csv` (mean ± std, per-family recall, FPR,
-train time, latency, Wilcoxon p-value vs Pipeline C).
+Outputs `multiseed_<modality>_runs*.csv` and `multiseed_<modality>_summary.csv` (mean ± std, per-family
+recall, FPR, train time, latency, and a paired comparison with Pipeline C on F1).
+Architectures match the single-seed runs in `04_model_training/` (power E uses `cnn_channels=32`, 67,490 params).
 
-**Host result (5 seeds):** every pipeline F1 = 1.0000 ± 0.0000, so the
-saturation is stable, not luck. Train time per run: C 1.43 ± 0.09 s vs E 4.92 ± 0.43 s.
+**Why 10 seeds.** With *n* paired runs, the smallest two-sided Wilcoxon p-value is 2/2ⁿ. With 5 seeds
+that is 0.0625, so p < 0.05 is impossible: the earlier "p = 0.0625, no significant difference" was the
+test's floor, not evidence of equality. The summary now also reports the mean paired F1 difference vs C
+with a 95% t-interval, which is informative at any *n*.
 
-**Power (to run):** the current single-seed gap C 0.983 vs E 0.990 must be
-shown with ± std. If the Wilcoxon p > 0.05, write "no significant difference".
+**Host (10 seeds):** every pipeline F1 = 1.0000 (B and E: 0.9999 ± 0.0003), FPR 0. Saturation is
+stable. Train time per run: C 1.9 ± 0.4 s vs E 6.4 ± 0.4 s.
+
+**Power (10 seeds):**
+
+| Pipeline | Feat. | Params | F1 | FPR | ΔF1 vs C [95% CI] | Wilcoxon p |
+|---|---|---|---|---|---|---|
+| A LSTM | 4 | 18,050 | 0.9895 ± 0.0010 | 0.039 ± 0.007 | +0.0054 [+0.0038, +0.0070] | 0.002 |
+| **B PCA-LSTM** | **1** | 17,282 | **0.9900 ± 0.0008** | **0.026 ± 0.002** | +0.0060 [+0.0044, +0.0075] | 0.002 |
+| C LDA-LSTM | 4 | 18,050 | 0.9841 ± 0.0021 | 0.084 ± 0.014 | – | – |
+| D LDA-BiLSTM | 4 | 36,098 | 0.9835 ± 0.0025 | 0.082 ± 0.016 | −0.0006 [−0.0026, +0.0013] | 0.70 |
+| E CNN-BiLSTM-Attn | 4 | 67,490 | 0.9894 ± 0.0009 | 0.038 ± 0.009 | +0.0054 [+0.0038, +0.0070] | 0.002 |
+
+→ On power, **LDA hurts**: C and D are significantly worse than A, B and E (≈ 0.5 F1 points, and about
+three times the FPR). B (PCA, 1 feature) is best and cheapest. Write this plainly; it supports the
+point that LDA's benefit is specific to the high-dimensional host modality (§9).
+
+**Network, no leak (10 seeds):** all pipelines F1 ≥ 0.998, FPR 0 (on 7 benign windows). D and E are
+statistically above C (p = 0.016) but the difference is 0.0005 F1, which is not practically meaningful.
 
 Table format for the thesis:
 
@@ -211,112 +230,106 @@ Table format for the thesis:
 
 ## 6. Per-family results
 
-All three scripts already output `recall_Recon`, `recall_DoS`,
-`recall_Cryptojacking`, `recall_Backdoor`, and `tnr_Benign`. Add one table per
-modality. Binary F1 alone hides that, e.g., Backdoor is the weak family.
+Scripts 03, 04 and 05 output `recall_Recon`, `recall_DoS`, `recall_Cryptojacking`, `recall_Backdoor`,
+and `tnr_Benign`. Add one table per modality. Binary F1 alone hides that, e.g., Backdoor is the weak
+family on power and unseen Recon/DoS on host.
 
 ---
 
 ## 7. Window overlap
 
 Covered by 4(c) and `--non-overlap` in script 05. In the methodology, state:
-"Overlapping windows (stride 1) were used for training; robustness was verified
-with non-overlapping windows (stride = w)."
+"Overlapping windows (stride 1) were used for training; robustness was verified with non-overlapping
+windows (stride = w)."
 
 ---
 
-## 8. Label bug: idle `tcp-flood` labelled as Recon
+## 8. Label bug: idle `tcp-flood` labelled as Recon (fixed)
 
-The raw host file has `Scenario = Recon` for the idle tcp-flood run.
-`map_attack_group()` used Scenario first, so this DoS run became Recon (it sits
-in the **val** split). **Fixed** in `02_preprocessing/hosteventspreprocessing.py`:
-the Attack name is now checked first, Scenario only as a fallback. Rerun host
-preprocessing → sequences → DR → training.
+The raw host file has `Scenario = Recon` for the idle tcp-flood run. `map_attack_group()` used Scenario
+first, so this DoS run became Recon. **Fixed** in `02_preprocessing/hosteventspreprocessing.py` (Attack
+name first, Scenario only as fallback). Host preprocessing, sequences, DR, Pipelines A–E, the tuned edge
+model and all edge packages were regenerated: the session now appears as DoS in
+`09_processed_datasets/processed_EVSE_B_Host/sequences/split_summary.txt` (train split).
+
+**Tuning re-check.** Re-running the 72-config grid on the fixed data
+(`TUNE_OUT_DIR=/tmp/x python 04_model_training/tune_lda_lstm.py`) now selects hidden 16 / **2 layers**
+(3,554 params, val F1 0.9991) instead of hidden 16 / 1 layer (1,378 params, val F1 0.9943). Both reach
+test F1 = ROC-AUC = 1.000. The deployed and benchmarked edge model is the 1-layer one; say so, or
+redeploy the 2-layer winner and re-run the edge benchmarks
+(`07_results_and_models/models/pipeline_C_lda_lstm_tuned/tuning_results_recheck_fixed_labels.json`).
 
 ---
 
 ## 9. LDA on power is not a reduction
 
-4 raw features, 5 classes → LDA gives min(C−1, d) = 4 components: **4 → 4**.
-PCA keeps 1 component. Rewrite as:
-> "For the 4-dimensional power modality, LDA acts as a supervised linear
-> re-projection rather than a reduction (4 → 4); the dimensionality-reduction
-> argument applies to the host (220 → 3) and network (58 → 2) modalities."
+4 raw features, 5 classes → LDA gives min(C−1, d) = 4 components: **4 → 4**. PCA keeps 1 component.
+> "For the 4-dimensional power modality, LDA acts as a supervised linear re-projection rather than a
+> reduction (4 → 4), and it lowered F1 relative to no reduction (10 seeds, §5); the
+> dimensionality-reduction argument applies to the host (220 → 3) and network (58 → 2) modalities."
 
 ---
 
 ## 10. On-device measurement (Jetson Nano + Raspberry Pi 4)
 
-Copy `11_jetson_nano_demo/pipeline_C_lda_lstm/`,
-`13_rpi4_algorithm_dashboard/host_lda_lstm/test_windows_raw.npz` and
-`fixes/06_edge_benchmark.py` to each device:
+Measured with the fixed-label edge package (808 held-out windows):
+
+| Device | Backend | Latency p50 / p95 / p99 (ms) | Throughput b=1 / b=64 (win/s) | RAM | Acc |
+|---|---|---|---|---|---|
+| Jetson Nano 4GB, MAXN | PyTorch 1.10 | 1.83 / 1.90 / 1.95 | 549 / 5,011 | n/a | 1.000 |
+| Raspberry Pi 4 4GB | NumPy | 3.55 / 3.60 / 3.71 | 281 / 5,271 | 43 MB peak RSS | 1.000 |
+| Cloud x86 (reference) | ONNX Runtime | 0.028 / 0.044 / 0.069 | 32,062 / – | 108 MB | 1.000 |
+
+Files: `fixes_out/edge_benchmark_*.json`. Power draw (W) and Jetson GPU utilisation were not recorded;
+use `tegrastats` and a USB power meter if they are needed.
+
+To repeat on a device:
 
 ```bash
 pip install numpy onnxruntime psutil
-# terminal 1 (Jetson power/thermal log)
-sudo nvpmodel -m 0 && sudo jetson_clocks
+sudo nvpmodel -m 0 && sudo jetson_clocks              # Jetson only
 sudo tegrastats --interval 500 --logfile tegrastats.log
-# terminal 2
 python 06_edge_benchmark.py --model-dir pipeline_C_lda_lstm \
-   --raw-windows test_windows_raw.npz --device-name "Jetson Nano 4GB MAXN"
+   --raw-windows pipeline_C_lda_lstm/test_windows_raw.npz --device-name "Jetson Nano 4GB MAXN"
 ```
 
-RPi4: same command, with `--device-name "RPi4 4GB"`. Use a USB power meter for watts.
-
-The script measures the **end-to-end** path (raw 220 counters → scaler → LDA →
-ONNX LSTM), plus cold start, p50/p95/p99 latency, throughput at batch 1/32/256,
-RAM, CPU %, and checks accuracy on-device. Reference run on a cloud x86 CPU:
-median **0.028 ms**, p99 0.069 ms, ~32k windows/s, 7 KB model, accuracy 1.0.
-
-Edge results table:
-
-| Device | Latency p50 / p99 (ms) | Throughput (win/s) | RAM (MB) | Power (W) | Acc |
-|---|---|---|---|---|---|
-
-Also benchmark one classical model (LogReg on LDA features, ~16 parameters) on
-the same devices. If it is faster with the same accuracy, say so honestly. The
-LSTM can still be argued for because of temporal context (see 4(b), where
-LDA-LSTM detects unseen Cryptojacking 100% and LogReg 0%).
+(`06_edge_benchmark_torch.py` and `06_edge_benchmark_rpi_numpy.py` are the Torch and NumPy variants used
+on the Nano and the Pi.)
 
 ---
 
 ## 11. Reproducibility
 
-- `requirements.txt` added at repo root.
-- Training scripts use paths like `processed_EVSE_B_Host/...` and `models/...`.
-  Either run them from inside `09_processed_datasets/`, or (better) add a
-  `config.py` with `REPO = Path(__file__).resolve().parents[1]` and build all
-  paths from it.
-- `all_pipeline_results.csv` stores Windows paths (`models\...`). Store them
-  with `Path(...).as_posix()`.
-- `10_raw_data/` is referenced in the README but missing: add at least
-  `README_DATA.md` with the CICEVSE2024 download link, file names and checksums.
-- Write down the α, β, γ of the selection score (Phase G) and the cost
-  normalisation. Otherwise "multi-criteria selection" can't be reproduced.
+- `requirements.txt` at the repo root (with the tested versions).
+- All scripts build paths from their own location (`09_processed_datasets/`, `07_results_and_models/models/`),
+  so they run from the repo root or anywhere. No cwd junctions are needed.
+- Result files store repo-relative paths with forward slashes.
+- `10_raw_data/README_DATA.md` lists the CICEVSE2024 files.
+- The selection rule (Phase G) and tuning score are written out in `01_documentation/METHODOLOGY_ALGORITHM.md`.
 
 ---
 
-## Suggested new thesis structure for results
+## Suggested thesis structure for results
 
-1. Main comparison A–E **+ classical baselines**, mean ± std over 5 seeds
+1. Main comparison A–E **+ classical baselines**, mean ± std over 10 seeds
 2. Per-family recall table
 3. Leakage audit (appendix)
 4. **Robustness:** cross-condition, leave-one-family-out, non-overlapping windows
 5. Edge benchmark on Jetson Nano and RPi4
-6. Discussion: accuracy saturates in-distribution; generalisation across
-   operating states is the open problem; LDA's value is efficiency
+6. Discussion: accuracy saturates in-distribution; LDA helps on host (efficiency) but hurts on power;
+   generalisation across operating states and to unseen Recon/DoS/Backdoor is the open problem
 
 ## Run everything
 
 ```bash
 pip install -r requirements.txt
-python fixes/01_leakage_audit.py
-python fixes/02_network_drop_leaky.py
-python fixes/01_leakage_audit.py --seq-dir fixes_out/network_noleak
-python fixes/03_classical_baselines.py
-python fixes/04_generalisation_tests.py
-for m in host power network_noleak; do python fixes/05_multiseed_pipelines.py --modality $m; done
-python fixes/05_multiseed_pipelines.py --modality power --non-overlap
-# on each edge device:
-python fixes/06_edge_benchmark.py --device-name "<device>"
+F=14_robustness_fixes/fixes
+python $F/01_leakage_audit.py
+python $F/02_network_drop_leaky.py
+python $F/01_leakage_audit.py --seq-dir 14_robustness_fixes/fixes_out/network_noleak
+python $F/03_classical_baselines.py
+python $F/04_generalisation_tests.py
+for m in host power network_noleak; do python $F/05_multiseed_pipelines.py --modality $m; done
+python 04_model_training/train_network_pipelines_A_to_E.py
+python 05_evaluation_plotting/export_pipeline_results_csv.py
 ```

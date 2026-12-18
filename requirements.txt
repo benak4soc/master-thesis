@@ -1,0 +1,22 @@
+# Python dependencies for the PC side (preprocessing, training, evaluation, robustness fixes).
+# Install:  pip install -r requirements.txt
+#
+# Tested end-to-end with Python 3.13 and:
+#   numpy 2.5.5, pandas 3.1.2, scikit-learn 1.10.0, scipy 1.18.1, joblib 1.6.0,
+#   torch 2.16.0, matplotlib 3.11.2, onnx 1.24.0, onnxruntime 1.32.0, psutil 7.2.2
+# For an exact rebuild, pin those versions (== instead of >=).
+numpy>=1.24
+pandas>=2.0
+scikit-learn>=1.3
+scipy>=1.10
+joblib>=1.3
+torch>=2.1
+matplotlib>=3.7
+onnx>=1.15
+onnxruntime>=1.16
+psutil>=5.9
+
+# Edge devices need far less, see:
+#   11_jetson_nano_demo/README.md   (Jetson Nano, JetPack 4.6: Python 3.6, NumPy 1.13, torch 1.10)
+#   13_rpi4_algorithm_dashboard/README.md (Raspberry Pi 4: NumPy only)
+# The edge packages ship preprocess_numpy.npz, so they do not need scikit-learn.

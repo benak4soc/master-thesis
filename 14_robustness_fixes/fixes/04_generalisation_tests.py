@@ -15,10 +15,10 @@ Models: LDA-LSTM (your Pipeline C, hidden 16 = tuned edge model), LogReg, HGB.
 PCA/LDA are re-fitted on each new training set (no leakage from the held-out part).
 
 Run:
-    python fixes/04_generalisation_tests.py                 # host + power
-    python fixes/04_generalisation_tests.py --modality host --fast
+    python 14_robustness_fixes/fixes/04_generalisation_tests.py                 # host + power
+    python 14_robustness_fixes/fixes/04_generalisation_tests.py --modality host --fast
 Output:
-    fixes_out/generalisation_tests.csv
+    14_robustness_fixes/fixes_out/generalisation_tests.csv
 """
 
 import argparse
@@ -39,7 +39,7 @@ def concat(*parts):
     return X, yb, ym, meta
 
 
-def run_models(tag, mod, train, val, test, fast=False):
+def run_models(tag, mod, train, val, test, fast=False, seeds=(42,)):
     out = []
     if len(np.unique(train[1])) < 2 or len(test[1]) == 0:
         print(f"  skip {tag}: train has one class or test empty")
@@ -47,27 +47,46 @@ def run_models(tag, mod, train, val, test, fast=False):
     tf, dim = fit_dr("lda", train[0], train[2])
     Xtr, Xva, Xte = tf(train[0]), tf(val[0]), tf(test[0])
     # deep: Pipeline C (LDA-LSTM), tuned edge size
-    model = train_torch("lstm", Xtr, train[1], Xva, val[1], hidden_size=16,
-                        epochs=15 if fast else 40)
-    p, pr = predict_torch(model, Xte)
-    out.append(("LDA-LSTM(h16)", p, pr))
+    # several seeds: single-seed results of these small tests are seed-sensitive
+    for seed in seeds:
+        model = train_torch("lstm", Xtr, train[1], Xva, val[1], hidden_size=16,
+                            epochs=15 if fast else 40, seed=seed)
+        p, pr = predict_torch(model, Xte)
+        out.append(("LDA-LSTM(h16)", p, pr, seed))
     for name, clf in (("LogReg", LogisticRegression(max_iter=3000, class_weight="balanced")),
                       ("HGB", HistGradientBoostingClassifier(random_state=0, class_weight="balanced"))):
         A = train[0].reshape(len(train[0]), -1)
         clf.fit(A, train[1])
         B = test[0].reshape(len(test[0]), -1)
-        out.append((name + "(raw)", clf.predict(B), clf.predict_proba(B)[:, 1]))
+        out.append((name + "(raw)", clf.predict(B), clf.predict_proba(B)[:, 1], None))
     rows = []
-    for name, p, pr in out:
+    for name, p, pr, seed in out:
         r = binary_report(test[1], p, pr, test[2])
-        r.update(modality=mod, test=tag, model=name, n_train=len(train[1]), n_test=len(test[1]))
+        r.update(modality=mod, test=tag, model=name, seed=seed,
+                 n_train=len(train[1]), n_test=len(test[1]))
         rows.append(r)
         fam = {k: round(v, 3) for k, v in r.items() if k.startswith(("recall_", "tnr_"))}
-        print(f"  {tag:32s} {name:14s} F1={r['f1']:.3f} FPR={r['fpr']:.3f} {fam}")
+        print(f"  {tag:32s} {name:14s} seed={seed} F1={r['f1']:.3f} FPR={r['fpr']:.3f} {fam}")
     return rows
 
 
-def main(modalities, fast):
+def summarise(rows):
+    """Mean ± std over seeds per (modality, test, model); classical models have one run."""
+    import pandas as pd
+    df = pd.DataFrame(rows)
+    metrics = ["f1", "fpr"] + [c for c in df if c.startswith(("recall_", "tnr_"))]
+    out = []
+    for (mod, test, model), g in df.groupby(["modality", "test", "model"], sort=False):
+        row = {"modality": mod, "test": test, "model": model, "n_runs": len(g)}
+        for m in metrics:
+            v = g[m].dropna()
+            if len(v):
+                row[m] = f"{v.mean():.3f} ± {v.std(ddof=1) if len(v) > 1 else 0.0:.3f}"
+        out.append(row)
+    return out
+
+
+def main(modalities, fast, seeds):
     rows = []
     for mod in modalities:
         d = load_all(mod)
@@ -93,7 +112,7 @@ def main(modalities, fast):
                 v = subset(va, np.array([m.get("State") == a for m in va[3]]))
                 is_val[:] = False
             rows += run_models(f"cross: train {a} -> test {b}", mod,
-                               subset(src, ~is_val), v, subset(allw, state == b), fast)
+                               subset(src, ~is_val), v, subset(allw, state == b), fast, seeds)
 
         # (b) leave-one-family-out
         for fid in np.unique(allw[2]):
@@ -105,18 +124,21 @@ def main(modalities, fast):
             unseen = subset(allw, allw[2] == fid)            # every window of that family
             benign_test = subset(te, te[2] == 0)
             rows += run_models(f"LOFO: unseen {fam}", mod, train, val,
-                               concat(benign_test, unseen), fast)
+                               concat(benign_test, unseen), fast, seeds)
 
         # (c) non-overlapping windows
         W = tr[0].shape[1]
         rows += run_models(f"non-overlap (stride={W})", mod, non_overlapping(tr, W),
-                           non_overlapping(va, W), non_overlapping(te, W), fast)
+                           non_overlapping(va, W), non_overlapping(te, W), fast, seeds)
     save_rows(rows, "generalisation_tests.csv")
+    save_rows(summarise(rows), "generalisation_tests_summary.csv")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modality", choices=list(SEQ_DIRS), action="append")
     ap.add_argument("--fast", action="store_true", help="15 epochs instead of 40")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4],
+                    help="seeds for the LDA-LSTM runs (classical models are deterministic)")
     a = ap.parse_args()
-    main(a.modality or ["host", "power"], a.fast)
+    main(a.modality or ["host", "power"], a.fast, a.seeds)

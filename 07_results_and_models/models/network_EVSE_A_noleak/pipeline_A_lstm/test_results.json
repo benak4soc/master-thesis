@@ -1,0 +1,47 @@
+{
+  "pipeline": "PIPELINE A \u2014 LSTM (network, no DR)",
+  "model_type": "lstm",
+  "device": "cpu",
+  "seq_dir": "14_robustness_fixes/fixes_out/network_noleak",
+  "n_params": 31874,
+  "window_features_shape": {
+    "timesteps": 5,
+    "features": 58
+  },
+  "hyperparameters": {
+    "hidden_size": 64,
+    "num_layers": 1,
+    "dropout": 0.2,
+    "batch_size": 64,
+    "epochs_max": 40,
+    "epochs_run": 9,
+    "best_epoch": 1,
+    "learning_rate": 0.001,
+    "patience": 8,
+    "model_kwargs": {},
+    "class_weights": {
+      "benign": 59.84375,
+      "attack": 0.5042127435492364
+    }
+  },
+  "training_time_seconds": 2.4094823670000096,
+  "best_val_f1": 1.0,
+  "test_metrics": {
+    "loss": 0.016075241255263488,
+    "accuracy": 0.9989258861439313,
+    "precision": 1.0,
+    "recall": 0.9989177489177489,
+    "f1": 0.9994585814834868,
+    "roc_auc": 1.0
+  },
+  "confusion_matrix": [
+    [
+      7,
+      0
+    ],
+    [
+      1,
+      923
+    ]
+  ]
+}

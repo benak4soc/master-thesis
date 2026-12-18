@@ -13,9 +13,9 @@ Models (all on flattened windows, same train/val/test):
 Feature spaces: raw | PCA | LDA (PCA/LDA fit on train timesteps only)
 
 Run:
-    python fixes/03_classical_baselines.py
+    python 14_robustness_fixes/fixes/03_classical_baselines.py
 Output:
-    fixes_out/classical_baselines.csv  (accuracy, F1, FPR + 95% CI, per-family recall,
+    14_robustness_fixes/fixes_out/classical_baselines.csv  (accuracy, F1, FPR + 95% CI, per-family recall,
                                         #params, median/p95 latency per window)
 """
 

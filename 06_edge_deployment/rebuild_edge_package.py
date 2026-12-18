@@ -27,7 +27,7 @@ if not os.path.isdir(HOST):
 
 SEQ_RAW = os.path.join(HOST, "sequences")
 SEQ_LDA = os.path.join(SEQ_RAW, "lda_multiclass")
-OUT_CKPT_DIR = os.path.join(REPO, "models", "pipeline_C_lda_lstm_tuned")
+OUT_CKPT_DIR = os.path.join(REPO, "07_results_and_models", "models", "pipeline_C_lda_lstm_tuned")
 DEPLOY_DIRS = [
     os.path.join(REPO, "06_edge_deployment", "jetson_deploy", "pipeline_C_lda_lstm"),
     os.path.join(REPO, "11_jetson_nano_demo", "pipeline_C_lda_lstm"),

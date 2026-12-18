@@ -28,9 +28,13 @@ warnings.filterwarnings("ignore")
 # CONFIGURATION
 # ============================================================
 
-INPUT_DIR = os.path.join("network traffic", "EVSE A")
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Full EVSE-A capture (see 10_raw_data/README_DATA.md); legacy cwd-relative path as fallback.
+INPUT_DIR = os.path.join(_REPO, "10_raw_data", "network_traffic_EVSE_A")
+if not os.path.isdir(INPUT_DIR):
+    INPUT_DIR = os.path.join("network traffic", "EVSE A")
 
-OUTPUT_DIR = "processed_EVSE_A"
+OUTPUT_DIR = os.path.join(_REPO, "09_processed_datasets", "processed_EVSE_A")
 
 os.makedirs(
     OUTPUT_DIR,

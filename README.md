@@ -31,35 +31,54 @@
 Modalities: Host HPC/Kernel, Network EVSE-A, Power EVSE-B.
 
 ## Quick start
-1. Place full CICEVSE2024 raw files as described in `10_raw_data/README_DATA.md`.
-2. Run preprocessing scripts in `02_preprocessing/` (paths may need adjusting to your local data location).
-3. Run sequence scripts in `03_sequence_preparation/`.
-4. Train with scripts in `04_model_training/`.
-5. Plot/export with `05_evaluation_plotting/`.
-6. Deploy with `06_edge_deployment/`.
-7. Demonstrate on Jetson with `11_jetson_nano_demo/` (`python jetson_demo_gui.py`).
-8. Open the scenario dashboard with `12_evse_live_dashboard/` (`python evse_dashboard.py`).
-9. Read the Raspberry Pi 4 runtime discussion in `13_rpi4_algorithm_dashboard/` and run `python rpi4_dashboard.py`.
+All scripts resolve paths from their own location, so they can be run from the repo root (or anywhere).
+
+1. `pip install -r requirements.txt`
+2. Place full CICEVSE2024 raw files as described in `10_raw_data/README_DATA.md`.
+3. Run preprocessing scripts in `02_preprocessing/`.
+4. Run sequence scripts in `03_sequence_preparation/`.
+5. Train with scripts in `04_model_training/`.
+6. Plot/export with `05_evaluation_plotting/` (writes to `07_results_and_models/` and `08_figures/`).
+7. Deploy with `06_edge_deployment/`.
+8. Demonstrate on Jetson with `11_jetson_nano_demo/` (`python jetson_demo_gui.py`).
+9. Open the scenario dashboard with `12_evse_live_dashboard/` (`python evse_dashboard.py`). Only the Benign/Attack score is model output; families and telemetry are simulated (see its README).
+10. Read the Raspberry Pi 4 runtime discussion in `13_rpi4_algorithm_dashboard/` and run `python rpi4_dashboard.py`.
 
 ## Note on large files
 Files larger than ~95MB (especially full cleaned network CSV and large network attack CSVs) are omitted due to GitHub limits. Regenerate them with the preprocessing scripts after downloading the official dataset.
 
-## Key result file
-`07_results_and_models/all_pipeline_results.csv`
+## Key result files
+- `07_results_and_models/all_pipeline_results.csv`: single-seed A–E test results (host, network without leaky columns, power)
+- `14_robustness_fixes/fixes_out/multiseed_*_summary.csv`: the same pipelines over 10 seeds (mean ± std)
+- `14_robustness_fixes/fixes_out/generalisation_tests_summary.csv`: cross-state, leave-one-family-out, non-overlapping windows
+
+## Network results
+The network models in `07_results_and_models/models/network_EVSE_A_noleak/` are trained on windows
+**without** absolute timestamps and port/tunnel IDs, which leaked the label. The earlier leaky models are
+kept in `07_results_and_models/models/superseded/` for reference only. The network test split has only
+7 benign windows (FPR 95% CI 0–35%), so network is a supplementary modality.
+`prepare_network_sequences.py` already drops these columns and uses `WINDOW_SIZE = 1`; re-running it on the
+full raw EVSE-A data (not in this repo) will give more benign samples.
 
 ## Robustness fixes (required for thesis claims)
-See `FIX_GUIDE.md`. Scripts in `fixes/` write only to `fixes_out/`.
+See `14_robustness_fixes/FIX_GUIDE.md`. Scripts in `14_robustness_fixes/fixes/` write only to `14_robustness_fixes/fixes_out/`.
 
 ```bash
-python fixes/01_leakage_audit.py
-python fixes/02_network_drop_leaky.py
-python fixes/03_classical_baselines.py
-python fixes/04_generalisation_tests.py
-python fixes/05_multiseed_pipelines.py --modality host
-python fixes/05_multiseed_pipelines.py --modality power   # ~40 min CPU / faster on GPU
+F=14_robustness_fixes/fixes
+python $F/01_leakage_audit.py
+python $F/02_network_drop_leaky.py
+python $F/03_classical_baselines.py
+python $F/04_generalisation_tests.py                       # 5 seeds for LDA-LSTM
+python $F/05_multiseed_pipelines.py --modality host         # 10 seeds by default
+python $F/05_multiseed_pipelines.py --modality power        # slow on CPU; can be split with --pipelines/--part
+python $F/05_multiseed_pipelines.py --modality network_noleak
 # On Jetson Nano / RPi4:
-python fixes/06_edge_benchmark.py --model-dir 11_jetson_nano_demo/pipeline_C_lda_lstm \
-  --raw-windows <test_windows_raw.npz> --device-name "Jetson Nano 4GB"
+python $F/06_edge_benchmark.py --model-dir 11_jetson_nano_demo/pipeline_C_lda_lstm \
+  --raw-windows 11_jetson_nano_demo/pipeline_C_lda_lstm/test_windows_raw.npz --device-name "Jetson Nano 4GB"
 ```
 
-**Corrected thesis framing:** in-distribution accuracy saturates (classical ≈ deep on host; HGB beats deep on power); LDA’s value is efficiency (220→3 features); cross-state generalisation (idle↔charging F1≈0.65) is the open problem. Source patches: Attack-name-first host labels; leaky network columns excluded; network `WINDOW_SIZE=1`.
+**Thesis framing supported by the current results:** in-distribution accuracy saturates (on host, logistic regression
+matches every deep pipeline; on power, gradient boosting beats them). LDA's value is efficiency on high-dimensional data
+(220 → 3 host features, a 1,378-parameter LSTM at 1.8 ms on Jetson Nano and 3.6 ms on Raspberry Pi 4), but it
+significantly lowers F1 on the 4-feature power data. Generalisation across operating states (idle ↔ charging) and to
+unseen Recon/DoS/Backdoor families is the open problem.

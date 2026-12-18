@@ -29,12 +29,20 @@ warnings.filterwarnings("ignore")
 # CONFIGURATION
 # ============================================================
 
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INPUT_FILE = os.path.join(
-    "power consumption",
-    "EVSE-B-PowerCombined.csv"
+    _REPO,
+    "10_raw_data",
+    "power_consumption",
+    "EVSE-B-PowerCombined.csv",
 )
+if not os.path.isfile(INPUT_FILE):  # legacy cwd-relative layout
+    INPUT_FILE = os.path.join(
+        "power consumption",
+        "EVSE-B-PowerCombined.csv"
+    )
 
-OUTPUT_DIR = "processed_EVSE_B_Power"
+OUTPUT_DIR = os.path.join(_REPO, "09_processed_datasets", "processed_EVSE_B_Power")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 

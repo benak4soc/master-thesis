@@ -6,10 +6,10 @@ Idea: if ONE feature with ONE threshold (a decision stump) already gives
 they are exploiting a shortcut (timestamp, port, capture-specific constant).
 
 Run:
-    python fixes/01_leakage_audit.py                     # all three modalities
-    python fixes/01_leakage_audit.py --seq-dir fixes_out/network_noleak
+    python 14_robustness_fixes/fixes/01_leakage_audit.py                     # all three modalities
+    python 14_robustness_fixes/fixes/01_leakage_audit.py --seq-dir 14_robustness_fixes/fixes_out/network_noleak
 Output:
-    fixes_out/leakage_audit_<name>.csv   (one row per feature, sorted)
+    14_robustness_fixes/fixes_out/leakage_audit_<name>.csv   (one row per feature, sorted)
 Rule of thumb for the thesis:
     any single feature with test accuracy >= 0.99 must be justified or removed.
 """

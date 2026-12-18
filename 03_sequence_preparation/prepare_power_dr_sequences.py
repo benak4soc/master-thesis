@@ -11,9 +11,15 @@ import joblib
 from sklearn.decomposition import PCA
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
+
+
 warnings.filterwarnings("ignore")
 
-SEQ_DIR = os.path.join("processed_EVSE_B_Power", "sequences")
+SEQ_DIR = os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences")
 PCA_DIR = os.path.join(SEQ_DIR, "pca")
 LDA_DIR = os.path.join(SEQ_DIR, "lda_multiclass")
 BIN_LDA_DIR = os.path.join(SEQ_DIR, "lda_binary")

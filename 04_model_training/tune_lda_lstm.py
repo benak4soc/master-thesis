@@ -21,19 +21,29 @@ from sklearn.metrics import f1_score, roc_auc_score, accuracy_score
 
 from lstm_common import BaselineLSTM, set_seed, load_binary_split
 
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
+
+
 warnings.filterwarnings("ignore")
 
 
 SEQ_DIR = os.path.join(
+    PROCESSED,
     "processed_EVSE_B_Host",
     "sequences",
     "lda_multiclass",
 )
 
-OUT_DIR = os.path.join(
-    "models",
+OUT_DIR = os.environ.get("TUNE_OUT_DIR") or os.path.join(
+    MODELS,
     "pipeline_C_lda_lstm_tuned",
 )
+# NOTE: writing to the default OUT_DIR replaces the checkpoint the edge packages
+# were built from; afterwards run 06_edge_deployment/rebuild_edge_package.py.
+# Set TUNE_OUT_DIR=/some/tmp/dir to re-check the grid without touching it.
 
 os.makedirs(OUT_DIR, exist_ok=True)
 

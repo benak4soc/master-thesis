@@ -1,5 +1,5 @@
 {
-  "source": "D:\\HDBW\\3rd sem\\project\\master-thesis\\09_processed_datasets\\processed_EVSE_A\\sequences",
+  "source": "09_processed_datasets/processed_EVSE_A/sequences",
   "dropped_columns": [
     "src_port",
     "dst_port",

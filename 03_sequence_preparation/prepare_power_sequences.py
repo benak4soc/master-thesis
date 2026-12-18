@@ -16,13 +16,21 @@ import pandas as pd
 import joblib
 from sklearn.preprocessing import StandardScaler
 
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
+
+
 warnings.filterwarnings("ignore")
 
 INPUT_CSV = os.path.join(
+    PROCESSED,
     "processed_EVSE_B_Power",
     "EVSE_B_Power_Clean.csv",
 )
 OUTPUT_DIR = os.path.join(
+    PROCESSED,
     "processed_EVSE_B_Power",
     "sequences",
 )

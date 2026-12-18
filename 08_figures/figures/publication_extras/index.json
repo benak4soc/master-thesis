@@ -1,5 +1,5 @@
 {
-  "output_root": "figures\\publication_extras",
+  "output_root": "08_figures/figures/publication_extras",
   "categories": [
     "precision_recall",
     "metric_bars",

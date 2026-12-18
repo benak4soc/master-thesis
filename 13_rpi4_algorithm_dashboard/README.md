@@ -15,7 +15,7 @@ The Pi is the EVSE host. Each decision uses one window of its own host counters.
 
 The weight file is about **9.6 KB**. Family names are not a fourth model output. Recon, DoS, and Cryptojacking are labels of the replayed host window. The network only scores Benign versus Attack. Backdoor is not in the EVSE-B host file. RomCom is not in that file either.
 
-The NumPy graph was checked against the PyTorch checkpoint on all 843 held-out windows: prediction agreement **1.0**, maximum absolute logit error about **5.2e-6**.
+The NumPy graph was checked against the PyTorch checkpoint on all 808 held-out windows (host labels after the tcp-flood fix): prediction agreement **1.0**, maximum absolute logit error about **9.1e-6**.
 
 ## Held-out detection
 
@@ -23,20 +23,20 @@ Binary result on the host test split (`detection_report.json`):
 
 | Metric | Value |
 |--------|------:|
-| Windows | 843 |
+| Windows | 808 |
 | Accuracy | 1.000 |
 | Precision | 1.000 |
 | Recall | 1.000 |
 | F1 | 1.000 |
 | ROC-AUC | 1.000 |
-| Confusion | TN 330, FP 0, FN 0, TP 513 |
+| Confusion | TN 330, FP 0, FN 0, TP 478 |
 
 Attack-family recall of that same binary alert:
 
 | Family | Detected |
 |--------|----------|
 | Benign (specificity) | 330 / 330 |
-| Recon | 157 / 157 |
+| Recon | 122 / 122 |
 | DoS | 103 / 103 |
 | Cryptojacking | 253 / 253 |
 
@@ -48,7 +48,8 @@ Board: Raspberry Pi 4 Model B Rev 1.4, 64-bit OS, Python 3.9.2, NumPy 1.19.5 alr
 
 | Check | Result |
 |-------|--------|
-| `rpi4_infer.py --self-test` | 843 / 843 windows, about **3.7 ms/window** (about 270 windows/s) |
+| `rpi4_infer.py --self-test` | 808 / 808 windows |
+| `06_edge_benchmark_rpi_numpy.py` (`14_robustness_fixes/fixes_out/edge_benchmark_RPi4_4GB.json`) | end-to-end p50 **3.55 ms**, p99 3.71 ms, **281 windows/s** at batch 1, 43 MB peak RSS, accuracy 1.000 |
 | Dashboard, DoS replay | Attack, attack probability **0.914**, **4.6 ms**, EVSE state Faulted |
 | Dashboard, Cryptojacking replay | Attack. One core at **99%**, package CPU **25%**, **39.4°C**, 1800 MHz, throttling **no** |
 

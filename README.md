@@ -61,7 +61,8 @@ that do not involve the attacker relabelled as benign (226 benign flows in total
 pipelines detect ≥ 99.8% of attacks but flag 4–8% of benign flows (LDA pipelines C/D the most), so
 network is still a supporting modality. Earlier models (leaky, and the first 7-benign retrain) are in
 `07_results_and_models/models/superseded/` for reference only. The raw EVSE-A CSVs go in
-`10_raw_data/network_traffic_EVSE_A/` (git-ignored, 228 MB).
+`10_raw_data/network_traffic_EVSE_A/` (git-ignored, 228 MB). Each step and its justification for the
+thesis report: `01_documentation/NETWORK_DATA_REBUILD_RATIONALE.md`.
 
 ## Robustness fixes (required for thesis claims)
 See `14_robustness_fixes/FIX_GUIDE.md`. Scripts in `14_robustness_fixes/fixes/` write only to `14_robustness_fixes/fixes_out/`.

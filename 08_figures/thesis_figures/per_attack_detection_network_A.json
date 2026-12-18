@@ -1,19 +1,19 @@
 {
   "Benign": {
-    "n": 7,
-    "correct": 7,
-    "accuracy": 1.0
+    "n": 46,
+    "correct": 44,
+    "accuracy": 0.9565217391304348
   },
   "DoS": {
-    "n": 613,
-    "detected": 613,
+    "n": 1148,
+    "detected": 1148,
     "missed": 0,
     "detection_rate": 1.0
   },
   "Recon": {
-    "n": 311,
-    "detected": 309,
-    "missed": 2,
-    "detection_rate": 0.9935691318327974
+    "n": 621,
+    "detected": 620,
+    "missed": 1,
+    "detection_rate": 0.998389694041868
   }
 }

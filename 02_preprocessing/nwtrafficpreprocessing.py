@@ -28,9 +28,13 @@ warnings.filterwarnings("ignore")
 # CONFIGURATION
 # ============================================================
 
-INPUT_DIR = os.path.join("network traffic", "EVSE A")
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Full EVSE-A capture (see 10_raw_data/README_DATA.md); legacy cwd-relative path as fallback.
+INPUT_DIR = os.path.join(_REPO, "10_raw_data", "network_traffic_EVSE_A")
+if not os.path.isdir(INPUT_DIR):
+    INPUT_DIR = os.path.join("network traffic", "EVSE A")
 
-OUTPUT_DIR = "processed_EVSE_A"
+OUTPUT_DIR = os.path.join(_REPO, "09_processed_datasets", "processed_EVSE_A")
 
 os.makedirs(
     OUTPUT_DIR,
@@ -297,6 +301,56 @@ print(
 
 
 # ============================================================
+# 8b. RELABEL BACKGROUND FLOWS INSIDE ATTACK CAPTURES
+# ============================================================
+
+# The filename gives one label per capture, but every attack capture also
+# contains the charger's normal background traffic (TLS to its cloud
+# backend 162.159.140.98 / 172.66.0.96, DNS/DHCP to the gateway
+# 192.168.137.1, mDNS/SSDP from other LAN hosts). Those flows never touch
+# the attacker and look exactly like the flows in the two benign captures,
+# so labelling them "attack" is label noise. They are also the only extra
+# benign data in EVSE-A: the benign captures hold just 82 flows.
+#
+# Rule: a flow in an attack capture is attack traffic if it involves an
+# attacker host (src or dst) or is a self-addressed LAND/"synonymous IP"
+# packet (src_ip == dst_ip); every other flow is benign background.
+# Set RELABEL_BACKGROUND = False to reproduce the filename-only labels.
+RELABEL_BACKGROUND = True
+ATTACKER_IPS = {
+    "192.168.137.85",   # scans, TCP/SYN/push-ack/ICMP floods
+    "192.168.137.48",   # UDP flood
+}
+
+df["Capture_scenario"] = df["Attack"]
+df["Label_source"] = np.where(
+    df["Label"] == "benign", "benign_capture", "attack_capture"
+)
+
+if RELABEL_BACKGROUND and {"src_ip", "dst_ip"} <= set(df.columns):
+    src = df["src_ip"].astype(str).str.strip()
+    dst = df["dst_ip"].astype(str).str.strip()
+    involves_attacker = (
+        src.isin(ATTACKER_IPS)
+        | dst.isin(ATTACKER_IPS)
+        | (src == dst)
+    )
+    background = (df["Label"] == "attack") & ~involves_attacker
+    df.loc[background, "Label"] = "benign"
+    df.loc[background, "Attack"] = "benign"
+    df.loc[background, "Label_source"] = "attack_capture_background"
+    print(
+        f"\nRelabelled {int(background.sum())} background flows "
+        "in attack captures as benign"
+    )
+    print(
+        df.loc[background, "Capture_scenario"]
+        .value_counts()
+        .to_string()
+    )
+
+
+# ============================================================
 # 9. KEEP ONLY BENIGN / ATTACK
 # ============================================================
 
@@ -441,6 +495,8 @@ metadata_columns = [
     "Label",
     "Attack",
     "Scenario",
+    "Capture_scenario",
+    "Label_source",
     "State",
     "interface",
     "source_file",
@@ -617,6 +673,8 @@ metadata_to_save = [
         "State",
         "Attack",
         "Scenario",
+        "Capture_scenario",
+        "Label_source",
         "Label",
         "target",
         "interface",

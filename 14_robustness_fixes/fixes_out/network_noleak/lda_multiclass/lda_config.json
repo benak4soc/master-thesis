@@ -1,0 +1,15 @@
+{
+  "method": "LDA_multiclass",
+  "n_components": 2,
+  "input_features": 58,
+  "fit_on": "train_timesteps_only",
+  "explained_variance_ratio": [
+    0.9909356832504272,
+    0.009064375422894955
+  ],
+  "class_ids_present": [
+    0,
+    1,
+    2
+  ]
+}

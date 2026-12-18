@@ -10,10 +10,10 @@ Proper path (for the final thesis): also add the same list to METADATA in
 enter feature_columns (see FIX_GUIDE.md, section 1).
 
 Run:
-    python fixes/02_network_drop_leaky.py
+    python 14_robustness_fixes/fixes/02_network_drop_leaky.py
 Output:
-    fixes_out/network_noleak/{train,val,test}_windows.npz + meta + feature_columns.txt
-    fixes_out/network_noleak/{pca,lda_multiclass}/...
+    14_robustness_fixes/fixes_out/network_noleak/{train,val,test}_windows.npz + meta + feature_columns.txt
+    14_robustness_fixes/fixes_out/network_noleak/{pca,lda_multiclass}/...
 """
 
 import json
@@ -22,7 +22,7 @@ import shutil
 
 import numpy as np
 
-from fx_common import NETWORK_LEAKY_COLUMNS, OUT, SEQ_DIRS, feature_names, fit_dr, load_all
+from fx_common import NETWORK_LEAKY_COLUMNS, OUT, REPO, SEQ_DIRS, feature_names, fit_dr, load_all
 
 SRC = SEQ_DIRS["network"]
 DST = os.path.join(OUT, "network_noleak")
@@ -52,8 +52,20 @@ for kind, sub in (("pca", "pca"), ("lda", "lda_multiclass")):
         np.savez_compressed(os.path.join(d, f"{split}_windows.npz"), X=tf(X), y_binary=yb, y_multiclass=ym)
     with open(os.path.join(d, "feature_columns.txt"), "w") as fh:
         fh.write("\n".join(f"{kind}_{i}" for i in range(dim)) + "\n")
+    m = tf.model
+    cfg = {"method": "PCA" if kind == "pca" else "LDA_multiclass",
+           "n_components": int(dim), "input_features": len(keep),
+           "fit_on": "train_timesteps_only",
+           "explained_variance_ratio": [float(v) for v in m.explained_variance_ratio_]}
+    if kind == "pca":
+        cfg["variance_threshold"] = 0.95
+        cfg["explained_variance_ratio_sum"] = float(np.sum(m.explained_variance_ratio_))
+    else:
+        cfg["class_ids_present"] = [int(c) for c in m.classes_]
+    with open(os.path.join(d, f"{kind}_config.json"), "w", encoding="utf-8") as fh:
+        json.dump(cfg, fh, indent=2)
     print(f"{kind.upper()}: {len(keep)} -> {dim} components")
 
 with open(os.path.join(DST, "README.txt"), "w") as fh:
-    json.dump({"source": SRC, "dropped_columns": dropped, "n_features": len(keep)}, fh, indent=2)
-print(f"\nDone -> {DST}\nNext: python fixes/01_leakage_audit.py --seq-dir {DST}")
+    json.dump({"source": os.path.relpath(SRC, REPO).replace(os.sep, "/"), "dropped_columns": dropped, "n_features": len(keep)}, fh, indent=2)
+print(f"\nDone -> {DST}\nNext: python 14_robustness_fixes/fixes/01_leakage_audit.py --seq-dir {DST}")

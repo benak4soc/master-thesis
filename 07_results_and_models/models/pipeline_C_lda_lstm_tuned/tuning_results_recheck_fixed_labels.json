@@ -1,0 +1,250 @@
+{
+  "search_space": {
+    "hidden_size": [
+      16,
+      32,
+      64
+    ],
+    "num_layers": [
+      1,
+      2
+    ],
+    "dropout": [
+      0.1,
+      0.2,
+      0.3
+    ],
+    "learning_rate": [
+      0.001,
+      0.0005
+    ],
+    "batch_size": [
+      32,
+      64
+    ]
+  },
+  "best_config": {
+    "hidden_size": 16,
+    "num_layers": 2,
+    "dropout": 0.3,
+    "learning_rate": 0.0005,
+    "batch_size": 64
+  },
+  "best_n_params": 3554,
+  "best_val_metrics": {
+    "accuracy": 0.9988290398126464,
+    "f1": 0.9990521327014218,
+    "roc_auc": 0.9999941903699573
+  },
+  "best_test_metrics": {
+    "accuracy": 1.0,
+    "f1": 1.0,
+    "roc_auc": 1.0
+  },
+  "best_latency_ms_per_window": 0.1302844500014544,
+  "best_selection_score": 99.87722415257221,
+  "leaderboard_top10": [
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.3,
+        "learning_rate": 0.0005,
+        "batch_size": 64
+      },
+      "n_params": 3554,
+      "best_epoch": 6,
+      "epochs_run": 11,
+      "train_seconds": 2.008053641999936,
+      "val_metrics": {
+        "accuracy": 0.9988290398126464,
+        "f1": 0.9990521327014218,
+        "roc_auc": 0.9999941903699573
+      },
+      "latency_ms_per_window": 0.13744722999945225,
+      "selection_score": 99.87722415257221
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.2,
+        "learning_rate": 0.0005,
+        "batch_size": 32
+      },
+      "n_params": 3554,
+      "best_epoch": 4,
+      "epochs_run": 9,
+      "train_seconds": 2.6228512950000322,
+      "val_metrics": {
+        "accuracy": 0.9976580796252927,
+        "f1": 0.9981024667931688,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.14528770999959306,
+      "selection_score": 99.78084087499191
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.3,
+        "learning_rate": 0.0005,
+        "batch_size": 32
+      },
+      "n_params": 3554,
+      "best_epoch": 5,
+      "epochs_run": 10,
+      "train_seconds": 2.8949348610000243,
+      "val_metrics": {
+        "accuracy": 0.9964871194379391,
+        "f1": 0.9971617786187322,
+        "roc_auc": 0.9999883807399145
+      },
+      "latency_ms_per_window": 0.12771097999916492,
+      "selection_score": 99.68719742143826
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.1,
+        "learning_rate": 0.0005,
+        "batch_size": 32
+      },
+      "n_params": 3554,
+      "best_epoch": 7,
+      "epochs_run": 12,
+      "train_seconds": 3.360683181000013,
+      "val_metrics": {
+        "accuracy": 0.9964871194379391,
+        "f1": 0.9971509971509972,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.13439878999975008,
+      "selection_score": 99.68500863696474
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.2,
+        "learning_rate": 0.0005,
+        "batch_size": 64
+      },
+      "n_params": 3554,
+      "best_epoch": 5,
+      "epochs_run": 10,
+      "train_seconds": 1.836790904000054,
+      "val_metrics": {
+        "accuracy": 0.9953161592505855,
+        "f1": 0.9961977186311787,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.12667466000038985,
+      "selection_score": 99.5926068119445
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.2,
+        "learning_rate": 0.001,
+        "batch_size": 64
+      },
+      "n_params": 3554,
+      "best_epoch": 5,
+      "epochs_run": 10,
+      "train_seconds": 1.7908755830000018,
+      "val_metrics": {
+        "accuracy": 0.9953161592505855,
+        "f1": 0.9961977186311787,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.12901206000037746,
+      "selection_score": 99.59256646747951
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.3,
+        "learning_rate": 0.001,
+        "batch_size": 64
+      },
+      "n_params": 3554,
+      "best_epoch": 7,
+      "epochs_run": 12,
+      "train_seconds": 2.211294907000024,
+      "val_metrics": {
+        "accuracy": 0.9953161592505855,
+        "f1": 0.9961977186311787,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.1283090300000822,
+      "selection_score": 99.5919009201062
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.3,
+        "learning_rate": 0.001,
+        "batch_size": 32
+      },
+      "n_params": 3554,
+      "best_epoch": 3,
+      "epochs_run": 8,
+      "train_seconds": 2.298698024999908,
+      "val_metrics": {
+        "accuracy": 0.9941451990632318,
+        "f1": 0.9952426260704091,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.13256314000045677,
+      "selection_score": 99.49603328666589
+    },
+    {
+      "config": {
+        "hidden_size": 16,
+        "num_layers": 2,
+        "dropout": 0.2,
+        "learning_rate": 0.001,
+        "batch_size": 32
+      },
+      "n_params": 3554,
+      "best_epoch": 4,
+      "epochs_run": 9,
+      "train_seconds": 2.607150588999957,
+      "val_metrics": {
+        "accuracy": 0.9941451990632318,
+        "f1": 0.9952426260704091,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.1291186799994648,
+      "selection_score": 99.49569142205927
+    },
+    {
+      "config": {
+        "hidden_size": 32,
+        "num_layers": 2,
+        "dropout": 0.3,
+        "learning_rate": 0.001,
+        "batch_size": 32
+      },
+      "n_params": 13250,
+      "best_epoch": 8,
+      "epochs_run": 13,
+      "train_seconds": 4.913179732000003,
+      "val_metrics": {
+        "accuracy": 0.9941451990632318,
+        "f1": 0.9952426260704091,
+        "roc_auc": 1.0
+      },
+      "latency_ms_per_window": 0.14369156999919142,
+      "selection_score": 99.44263939565428
+    }
+  ],
+  "n_candidates": 72,
+  "note": "Re-run of the 72-config grid (04_model_training/tune_lda_lstm.py, TUNE_OUT_DIR) on the host data AFTER the Attack-name-first label fix. The grid winner is now hidden=16, layers=2 (3,554 params, val F1 0.9991). The deployed edge model in this folder (best_lstm.pt) keeps the earlier winner hidden=16, layers=1 (1,378 params), retrained on the fixed data by 06_edge_deployment/rebuild_edge_package.py; it reaches val F1 0.9943 and test F1 1.000. Both give test F1 = ROC-AUC = 1.000."
+}

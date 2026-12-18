@@ -1,44 +1,61 @@
 {
   "modality": "network_EVSE_A",
-  "window_size": 5,
+  "window_size": 1,
   "stride": 1,
-  "n_features": 71,
+  "n_features": 58,
   "max_attack_per_group": 4000,
   "random_state": 42,
+  "attack_split": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15,
+    "unit": "capture file (session-aware)"
+  },
+  "benign_split": {
+    "train": 0.6,
+    "val": 0.2,
+    "test": 0.2,
+    "unit": "flows, chronological inside each capture",
+    "min_flows_for_chrono": 5
+  },
+  "benign_test_by_source": {
+    "attack_capture_background": 29,
+    "benign_capture": 17
+  },
   "shapes": {
     "train": {
       "X": [
-        5745,
-        5,
-        71
+        5219,
+        1,
+        58
       ],
       "y_binary_counts": {
-        "benign": 48,
-        "attack": 5697
+        "benign": 134,
+        "attack": 5085
       }
     },
     "val": {
       "X": [
-        1293,
-        5,
-        71
+        1192,
+        1,
+        58
       ],
       "y_binary_counts": {
-        "benign": 6,
-        "attack": 1287
+        "benign": 46,
+        "attack": 1146
       }
     },
     "test": {
       "X": [
-        931,
-        5,
-        71
+        1815,
+        1,
+        58
       ],
       "y_binary_counts": {
-        "benign": 7,
-        "attack": 924
+        "benign": 46,
+        "attack": 1769
       }
     }
   },
-  "note": "Attacks undersampled; all benign kept. Scores may still be optimistic due to imbalance / window overlap."
+  "note": "Attacks undersampled; all benign kept. Benign = the two benign captures plus background flows (no attacker IP) inside attack captures. Leaky timestamp/port/nDPI-meta columns excluded."
 }

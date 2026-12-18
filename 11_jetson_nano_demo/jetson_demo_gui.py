@@ -171,9 +171,11 @@ class EvseIdsGui(tk.Tk):
             self.deploy_dir.set(path)
 
     def _set_busy(self, busy, msg=None):
+        # Called from worker threads: Tk widgets/variables may only be touched
+        # from the main loop, so schedule the update with after().
         self._busy = busy
         if msg:
-            self.status.set(msg)
+            self.after(0, lambda: self.status.set(msg))
 
     def _load_artifacts(self):
         if self._busy:
@@ -191,16 +193,18 @@ class EvseIdsGui(tk.Tk):
                     if os.path.isfile(onnx_path)
                     else 0.0
                 )
-                self.meta_info.set(
+                info = (
                     f"{meta.get('pipeline', 'C')}  |  "
                     f"raw {meta['n_features_raw']} → LDA {meta['n_features_lda']}  |  "
                     f"T={meta['n_timesteps']}  |  ONNX {size_mb:.2f} MB  |  "
                     f"{len(feats)} feature names"
                 )
-                self.status.set("Artifacts loaded — ready to infer")
+                self.after(0, lambda: self.meta_info.set(info))
+                self.after(0, lambda: self.status.set("Artifacts loaded — ready to infer"))
             except Exception as exc:
-                self.status.set("Load failed")
-                messagebox.showerror("Load artifacts", str(exc))
+                msg = str(exc)
+                self.after(0, lambda: self.status.set("Load failed"))
+                self.after(0, lambda m=msg: messagebox.showerror("Load artifacts", m))
             finally:
                 self._set_busy(False)
 
@@ -249,11 +253,14 @@ class EvseIdsGui(tk.Tk):
                 result = predict(raw, self.deploy_dir.get(), benchmark_runs=0)
                 self.after(0, lambda: self._apply_result(result, "synthetic"))
             except Exception as exc:
+                # bind the text now: Python 3 deletes `exc` when the except block ends,
+                # so a lambda that used `exc` later raised NameError instead of showing it
+                msg = str(exc)
                 self.after(
                     0,
-                    lambda: messagebox.showerror("Synthetic demo", str(exc)),
+                    lambda m=msg: messagebox.showerror("Synthetic demo", m),
                 )
-                self.status.set("Inference failed")
+                self.after(0, lambda: self.status.set("Inference failed"))
             finally:
                 self._set_busy(False)
 
@@ -281,11 +288,14 @@ class EvseIdsGui(tk.Tk):
                     ),
                 )
             except Exception as exc:
+                # bind the text now: Python 3 deletes `exc` when the except block ends,
+                # so a lambda that used `exc` later raised NameError instead of showing it
+                msg = str(exc)
                 self.after(
                     0,
-                    lambda: messagebox.showerror("Load .npy", str(exc)),
+                    lambda m=msg: messagebox.showerror("Load .npy", m),
                 )
-                self.status.set("Inference failed")
+                self.after(0, lambda: self.status.set("Inference failed"))
             finally:
                 self._set_busy(False)
 
@@ -322,11 +332,14 @@ class EvseIdsGui(tk.Tk):
                     ),
                 )
             except Exception as exc:
+                # bind the text now: Python 3 deletes `exc` when the except block ends,
+                # so a lambda that used `exc` later raised NameError instead of showing it
+                msg = str(exc)
                 self.after(
                     0,
-                    lambda: messagebox.showerror("Benchmark", str(exc)),
+                    lambda m=msg: messagebox.showerror("Benchmark", m),
                 )
-                self.status.set("Benchmark failed")
+                self.after(0, lambda: self.status.set("Benchmark failed"))
             finally:
                 self._set_busy(False)
 

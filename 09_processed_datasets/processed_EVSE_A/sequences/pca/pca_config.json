@@ -1,5 +1,5 @@
 {
-  "n_components": 17,
-  "explained_variance_ratio_sum": 0.9604876041412354,
-  "input_features": 71
+  "n_components": 14,
+  "explained_variance_ratio_sum": 0.9594962000846863,
+  "input_features": 58
 }

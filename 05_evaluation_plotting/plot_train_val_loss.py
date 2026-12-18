@@ -26,7 +26,9 @@ from model_plot_config import MODEL_REGISTRY, iter_available_models
 
 warnings.filterwarnings("ignore")
 
-OUT_DIR = os.path.join("figures", "train_val_loss")
+OUT_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "08_figures", "figures", "train_val_loss"
+)
 
 
 def load_history(model_dir):

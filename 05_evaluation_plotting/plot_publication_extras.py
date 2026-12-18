@@ -23,6 +23,12 @@ from collections import defaultdict
 import numpy as np
 import matplotlib
 
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
+
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -33,12 +39,18 @@ from sklearn.metrics import (
     average_precision_score,
 )
 
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "04_model_training"))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # model_plot_config etc.
 from lstm_common import build_model
 from model_plot_config import iter_available_models
 
 warnings.filterwarnings("ignore")
 
-OUT = os.path.join("figures", "publication_extras")
+OUT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "08_figures", "figures", "publication_extras"
+)
 os.makedirs(OUT, exist_ok=True)
 
 PIPE_SHORT = {
@@ -416,14 +428,14 @@ def plot_val_f1_curves():
 def plot_dr_variance():
     folder = ensure(os.path.join(OUT, "dimensionality_reduction"))
     pca_cfgs = [
-        ("host", os.path.join("processed_EVSE_B_Host", "sequences", "pca", "pca_config.json")),
-        ("network", os.path.join("processed_EVSE_A", "sequences", "pca", "pca_config.json")),
-        ("power", os.path.join("processed_EVSE_B_Power", "sequences", "pca", "pca_config.json")),
+        ("host", os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "pca", "pca_config.json")),
+        ("network", os.path.join(_REPO_ROOT, "14_robustness_fixes", "fixes_out", "network_noleak", "pca", "pca_config.json")),
+        ("power", os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences", "pca", "pca_config.json")),
     ]
     lda_cfgs = [
-        ("host", os.path.join("processed_EVSE_B_Host", "sequences", "lda_multiclass", "lda_config.json")),
-        ("network", os.path.join("processed_EVSE_A", "sequences", "lda_multiclass", "lda_config.json")),
-        ("power", os.path.join("processed_EVSE_B_Power", "sequences", "lda_multiclass", "lda_config.json")),
+        ("host", os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "lda_multiclass", "lda_config.json")),
+        ("network", os.path.join(_REPO_ROOT, "14_robustness_fixes", "fixes_out", "network_noleak", "lda_multiclass", "lda_config.json")),
+        ("power", os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences", "lda_multiclass", "lda_config.json")),
     ]
 
     for modality, path in pca_cfgs:
@@ -515,6 +527,7 @@ def plot_distributions():
         (
             "host",
             os.path.join(
+                PROCESSED,
                 "processed_EVSE_B_Host",
                 "EVSE_B_Host_Events_Clean.csv",
             ),
@@ -524,6 +537,7 @@ def plot_distributions():
         (
             "network",
             os.path.join(
+                PROCESSED,
                 "processed_EVSE_A",
                 "EVSE_A_Network_Clean.csv",
             ),
@@ -533,6 +547,7 @@ def plot_distributions():
         (
             "power",
             os.path.join(
+                PROCESSED,
                 "processed_EVSE_B_Power",
                 "EVSE_B_Power_Clean.csv",
             ),
@@ -576,9 +591,9 @@ def plot_distributions():
 def plot_multiclass_bars():
     folder = ensure(os.path.join(OUT, "multiclass"))
     files = [
-        ("host", os.path.join("thesis_figures", "multiclass_host.json")),
-        ("network", os.path.join("thesis_figures", "multiclass_network.json")),
-        ("power", os.path.join("thesis_figures", "multiclass_power.json")),
+        ("host", os.path.join(_REPO_ROOT, "08_figures", "thesis_figures", "multiclass_host.json")),
+        ("network", os.path.join(_REPO_ROOT, "08_figures", "thesis_figures", "multiclass_network.json")),
+        ("power", os.path.join(_REPO_ROOT, "08_figures", "thesis_figures", "multiclass_power.json")),
     ]
     for modality, path in files:
         if not os.path.isfile(path):
@@ -694,7 +709,7 @@ def main():
 
     # index
     index = {
-        "output_root": OUT,
+        "output_root": "08_figures/figures/publication_extras",
         "categories": [
             "precision_recall",
             "metric_bars",

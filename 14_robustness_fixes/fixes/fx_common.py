@@ -1,11 +1,12 @@
 """
 Shared helpers for the robustness fixes (fixes/0*.py).
 
-All scripts are meant to be run from the REPO ROOT, e.g.
-    python fixes/03_classical_baselines.py
+Run from the repo root, e.g.
+    python 14_robustness_fixes/fixes/03_classical_baselines.py
+(paths are resolved from this file, so any working directory works).
 
 They read the already-prepared windows in 09_processed_datasets/
-and write everything new to fixes_out/ (never overwrite originals).
+and write everything new to 14_robustness_fixes/fixes_out/ (never overwrite originals).
 """
 
 import json
@@ -16,9 +17,10 @@ import time
 
 import numpy as np
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FIXES_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 14_robustness_fixes/
+REPO = os.path.dirname(FIXES_ROOT)
 DATA = os.path.join(REPO, "09_processed_datasets")
-OUT = os.path.join(REPO, "fixes_out")
+OUT = os.path.join(FIXES_ROOT, "fixes_out")
 os.makedirs(OUT, exist_ok=True)
 
 # Make the original model classes importable (BaselineLSTM, BiLSTM, CNN-BiLSTM-Attn)
@@ -110,6 +112,7 @@ def fit_dr(kind, X_train, y_train_mc, pca_var=0.95):
         a, b, c = X.shape
         return m.transform(X.reshape(a * b, c)).reshape(a, b, -1).astype(np.float32)
 
+    tf.model = m                      # fitted sklearn object (for saving / variance plots)
     return tf, tf(X_train[:1]).shape[-1]
 
 
@@ -156,7 +159,8 @@ def binary_report(y_true, y_pred, y_prob=None, y_mc=None):
 
 # ------------------------------------------------------------------ deep training
 def train_torch(model_type, Xtr, ytr, Xva, yva, seed=42, hidden_size=64, num_layers=1,
-                dropout=0.2, epochs=40, lr=1e-3, batch_size=64, patience=8, verbose=False):
+                dropout=0.2, epochs=40, lr=1e-3, batch_size=64, patience=8, verbose=False,
+                **model_kwargs):
     """Same recipe as lstm_common.train_binary_lstm (weighted CE, early stop on val F1)."""
     import torch
     import torch.nn as nn
@@ -167,7 +171,7 @@ def train_torch(model_type, Xtr, ytr, Xva, yva, seed=42, hidden_size=64, num_lay
     np.random.seed(seed)
     torch.use_deterministic_algorithms(False)
     model = build_model(model_type, Xtr.shape[-1], hidden_size=hidden_size,
-                        num_layers=num_layers, dropout=dropout)
+                        num_layers=num_layers, dropout=dropout, **model_kwargs)
     counts = np.bincount(ytr, minlength=2).astype(np.float32)
     w = torch.tensor(counts.sum() / (2 * np.maximum(counts, 1)), dtype=torch.float32)
     crit = nn.CrossEntropyLoss(weight=w)

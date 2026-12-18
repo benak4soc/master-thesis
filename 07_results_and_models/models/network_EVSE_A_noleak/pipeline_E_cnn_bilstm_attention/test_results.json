@@ -1,0 +1,50 @@
+{
+  "pipeline": "PIPELINE E \u2014 CNN-BiLSTM+Attention (network)",
+  "model_type": "cnn_bilstm_attention",
+  "device": "cpu",
+  "seq_dir": "14_robustness_fixes/fixes_out/network_noleak",
+  "n_params": 94658,
+  "window_features_shape": {
+    "timesteps": 1,
+    "features": 58
+  },
+  "hyperparameters": {
+    "hidden_size": 64,
+    "num_layers": 1,
+    "dropout": 0.2,
+    "batch_size": 64,
+    "epochs_max": 40,
+    "epochs_run": 16,
+    "best_epoch": 8,
+    "learning_rate": 0.001,
+    "patience": 8,
+    "model_kwargs": {
+      "cnn_channels": 64,
+      "cnn_kernel": 3
+    },
+    "class_weights": {
+      "benign": 19.473880597014926,
+      "attack": 0.5131760078662734
+    }
+  },
+  "training_time_seconds": 13.67363320000004,
+  "best_val_f1": 0.992091388400703,
+  "test_metrics": {
+    "loss": 0.044973301642726414,
+    "accuracy": 0.9983471074380166,
+    "precision": 0.9988700564971752,
+    "recall": 0.9994347088750707,
+    "f1": 0.9991523029104267,
+    "roc_auc": 0.9852532750018435
+  },
+  "confusion_matrix": [
+    [
+      44,
+      2
+    ],
+    [
+      1,
+      1768
+    ]
+  ]
+}

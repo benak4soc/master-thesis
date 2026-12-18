@@ -4,6 +4,20 @@ Browser dashboard for Jetson Nano / PC demos of **Pipeline C (LDA-LSTM)**.
 
 The ONNX/Torch model outputs **Benign vs Attack**. Scenario buttons (DoS / RomCom / Cryptojacking) drive the supporting telemetry story (network, CPU/temp, OCPP, processes) while the live score stays grounded in the real model.
 
+> **What is real and what is simulated (state this in the thesis and the defence).**
+> - **Real:** the Benign/Attack probability. Each tick feeds a real held-out host window from
+>   `test_windows_raw.npz` (plus tiny noise) through scaler → LDA → LSTM.
+> - **Simulated:** the attack *family* badge and the per-family bars. They follow the scenario
+>   button, not the model (the model is binary). In attack scenarios the window is drawn from
+>   *any* attack family, so it is not a DoS/Cryptojacking window specifically.
+> - **Simulated:** top talkers, OCPP message mix, processes/beaconing, file alerts, V/A/kW,
+>   and the CPU/temperature story (live `/proc` values are shown only on a Nano, when enabled).
+> - **RomCom** is not a class in CICEVSE2024 or in the thesis labels
+>   (Recon, DoS, Cryptojacking, Backdoor). It is a RomCom-style backdoor storyline for the demo.
+>   The host model never saw Backdoor data (Backdoor is only in the power modality).
+>
+> The page shows the same note at the top.
+
 ## Panels
 
 1. Top status badge (Benign / Attack + family), EVSE state, uptime, model/version, latency  

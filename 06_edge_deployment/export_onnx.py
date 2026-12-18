@@ -13,25 +13,36 @@ import torch
 import torch.nn as nn
 import joblib
 
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "04_model_training"))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # model_plot_config etc.
 from lstm_common import BaselineLSTM
+
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
+
 
 warnings.filterwarnings("ignore")
 
 
 CKPT = os.path.join(
-    "models",
+    MODELS,
     "pipeline_C_lda_lstm_tuned",
     "best_lstm.pt",
 )
 
 # Fallback to untuned C if tuning not run yet
 FALLBACK_CKPT = os.path.join(
-    "models",
+    MODELS,
     "pipeline_C_lda_lstm",
     "best_lstm.pt",
 )
 
 LDA_PATH = os.path.join(
+    PROCESSED,
     "processed_EVSE_B_Host",
     "sequences",
     "lda_multiclass",
@@ -39,18 +50,21 @@ LDA_PATH = os.path.join(
 )
 
 SCALER_PATH = os.path.join(
+    PROCESSED,
     "processed_EVSE_B_Host",
     "sequences",
     "scaler.joblib",
 )
 
 FEATURE_PATH = os.path.join(
+    PROCESSED,
     "processed_EVSE_B_Host",
     "sequences",
     "feature_columns.txt",
 )
 
 DEPLOY_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
     "jetson_deploy",
     "pipeline_C_lda_lstm",
 )

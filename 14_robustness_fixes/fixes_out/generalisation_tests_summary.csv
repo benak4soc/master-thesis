@@ -1,0 +1,40 @@
+modality,test,model,n_runs,f1,fpr,tnr_Benign,recall_Recon,recall_DoS,recall_Cryptojacking,recall_Backdoor
+host,cross: train idle -> test charging,LDA-LSTM(h16),5,0.788 ± 0.011,1.000 ± 0.000,0.000 ± 0.000,0.960 ± 0.034,0.950 ± 0.082,1.000 ± 0.000,
+host,cross: train idle -> test charging,LogReg(raw),1,0.540 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,0.568 ± 0.000,1.000 ± 0.000,0.006 ± 0.000,
+host,cross: train idle -> test charging,HGB(raw),1,0.799 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,
+host,cross: train charging -> test idle,LDA-LSTM(h16),5,0.699 ± 0.076,0.000 ± 0.000,1.000 ± 0.000,0.027 ± 0.054,0.215 ± 0.348,0.993 ± 0.003,
+host,cross: train charging -> test idle,LogReg(raw),1,0.684 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,0.149 ± 0.000,1.000 ± 0.000,
+host,cross: train charging -> test idle,HGB(raw),1,0.622 ± 0.000,0.021 ± 0.000,0.979 ± 0.000,0.168 ± 0.000,0.405 ± 0.000,0.639 ± 0.000,
+host,LOFO: unseen Recon,LDA-LSTM(h16),5,0.155 ± 0.211,0.005 ± 0.012,0.995 ± 0.012,0.098 ± 0.149,,,
+host,LOFO: unseen Recon,LogReg(raw),1,0.057 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,0.030 ± 0.000,,,
+host,LOFO: unseen Recon,HGB(raw),1,0.893 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,0.807 ± 0.000,,,
+host,LOFO: unseen DoS,LDA-LSTM(h16),5,0.509 ± 0.174,0.000 ± 0.000,1.000 ± 0.000,,0.355 ± 0.152,,
+host,LOFO: unseen DoS,LogReg(raw),1,0.298 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,,0.175 ± 0.000,,
+host,LOFO: unseen DoS,HGB(raw),1,0.960 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,,0.922 ± 0.000,,
+host,LOFO: unseen Cryptojacking,LDA-LSTM(h16),5,1.000 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,,,1.000 ± 0.000,
+host,LOFO: unseen Cryptojacking,LogReg(raw),1,0.000 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,,,0.000 ± 0.000,
+host,LOFO: unseen Cryptojacking,HGB(raw),1,0.931 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,,,0.871 ± 0.000,
+host,non-overlap (stride=10),LDA-LSTM(h16),5,0.994 ± 0.009,0.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,0.950 ± 0.075,1.000 ± 0.000,
+host,non-overlap (stride=10),LogReg(raw),1,1.000 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,
+host,non-overlap (stride=10),HGB(raw),1,1.000 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,
+power,cross: train idle -> test charging,LDA-LSTM(h16),5,0.852 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,,,1.000 ± 0.000,1.000 ± 0.000
+power,cross: train idle -> test charging,LogReg(raw),1,0.854 ± 0.000,0.979 ± 0.000,0.021 ± 0.000,,,1.000 ± 0.000,1.000 ± 0.000
+power,cross: train idle -> test charging,HGB(raw),1,0.852 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,,,1.000 ± 0.000,1.000 ± 0.000
+power,cross: train charging -> test idle,LDA-LSTM(h16),5,0.408 ± 0.001,0.000 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,0.388 ± 0.000,1.000 ± 0.000,0.035 ± 0.005
+power,cross: train charging -> test idle,LogReg(raw),1,0.404 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,0.387 ± 0.000,1.000 ± 0.000,0.013 ± 0.000
+power,cross: train charging -> test idle,HGB(raw),1,0.405 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,0.000 ± 0.000,0.386 ± 0.000,1.000 ± 0.000,0.023 ± 0.000
+power,LOFO: unseen Recon,LDA-LSTM(h16),5,0.930 ± 0.062,0.088 ± 0.020,0.912 ± 0.020,0.886 ± 0.107,,,
+power,LOFO: unseen Recon,LogReg(raw),1,0.192 ± 0.000,0.236 ± 0.000,0.764 ± 0.000,0.110 ± 0.000,,,
+power,LOFO: unseen Recon,HGB(raw),1,0.998 ± 0.000,0.025 ± 0.000,0.975 ± 0.000,1.000 ± 0.000,,,
+power,LOFO: unseen DoS,LDA-LSTM(h16),5,0.994 ± 0.002,0.058 ± 0.012,0.942 ± 0.012,,0.997 ± 0.003,,
+power,LOFO: unseen DoS,LogReg(raw),1,0.734 ± 0.000,0.275 ± 0.000,0.725 ± 0.000,,0.604 ± 0.000,,
+power,LOFO: unseen DoS,HGB(raw),1,0.998 ± 0.000,0.027 ± 0.000,0.973 ± 0.000,,1.000 ± 0.000,,
+power,LOFO: unseen Cryptojacking,LDA-LSTM(h16),5,0.996 ± 0.000,0.048 ± 0.006,0.952 ± 0.006,,,1.000 ± 0.000,
+power,LOFO: unseen Cryptojacking,LogReg(raw),1,0.974 ± 0.000,0.325 ± 0.000,0.675 ± 0.000,,,0.996 ± 0.000,
+power,LOFO: unseen Cryptojacking,HGB(raw),1,0.998 ± 0.000,0.026 ± 0.000,0.974 ± 0.000,,,1.000 ± 0.000,
+power,LOFO: unseen Backdoor,LDA-LSTM(h16),5,0.241 ± 0.043,0.009 ± 0.005,0.991 ± 0.005,,,,0.138 ± 0.028
+power,LOFO: unseen Backdoor,LogReg(raw),1,0.710 ± 0.000,0.256 ± 0.000,0.744 ± 0.000,,,,0.572 ± 0.000
+power,LOFO: unseen Backdoor,HGB(raw),1,0.508 ± 0.000,0.000 ± 0.000,1.000 ± 0.000,,,,0.340 ± 0.000
+power,non-overlap (stride=10),LDA-LSTM(h16),5,0.918 ± 0.012,0.196 ± 0.034,0.804 ± 0.034,0.831 ± 0.012,0.924 ± 0.012,1.000 ± 0.000,0.802 ± 0.060
+power,non-overlap (stride=10),LogReg(raw),1,0.814 ± 0.000,0.244 ± 0.000,0.756 ± 0.000,0.500 ± 0.000,0.652 ± 0.000,1.000 ± 0.000,0.764 ± 0.000
+power,non-overlap (stride=10),HGB(raw),1,0.989 ± 0.000,0.067 ± 0.000,0.933 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,1.000 ± 0.000,0.978 ± 0.000

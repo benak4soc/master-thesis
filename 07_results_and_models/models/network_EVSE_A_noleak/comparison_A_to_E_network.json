@@ -1,0 +1,67 @@
+{
+  "modality": "network_EVSE_A_noleak",
+  "seq_root": "14_robustness_fixes/fixes_out/network_noleak",
+  "comparison": [
+    {
+      "pipeline": "PIPELINE A \u2014 LSTM (network, no DR)",
+      "model_type": "lstm",
+      "features": 58,
+      "params": 31874,
+      "accuracy": 0.9983471074380166,
+      "precision": 0.9988700564971752,
+      "recall": 0.9994347088750707,
+      "f1": 0.9991523029104267,
+      "roc_auc": 0.9972841448128396,
+      "train_seconds": 8.28
+    },
+    {
+      "pipeline": "PIPELINE B \u2014 PCA-LSTM (network)",
+      "model_type": "lstm",
+      "features": 14,
+      "params": 20610,
+      "accuracy": 0.9972451790633609,
+      "precision": 0.9983050847457627,
+      "recall": 0.9988694177501414,
+      "f1": 0.9985871715173777,
+      "roc_auc": 0.9924545923759432,
+      "train_seconds": 5.99
+    },
+    {
+      "pipeline": "PIPELINE C \u2014 LDA-LSTM (network)",
+      "model_type": "lstm",
+      "features": 2,
+      "params": 17538,
+      "accuracy": 0.996694214876033,
+      "precision": 0.998304126625212,
+      "recall": 0.998304126625212,
+      "f1": 0.998304126625212,
+      "roc_auc": 0.9914223216260724,
+      "train_seconds": 6.8
+    },
+    {
+      "pipeline": "PIPELINE D \u2014 LDA-BiLSTM (network)",
+      "model_type": "bilstm",
+      "features": 2,
+      "params": 35074,
+      "accuracy": 0.996694214876033,
+      "precision": 0.998304126625212,
+      "recall": 0.998304126625212,
+      "f1": 0.998304126625212,
+      "roc_auc": 0.9914591884385677,
+      "train_seconds": 11.66
+    },
+    {
+      "pipeline": "PIPELINE E \u2014 CNN-BiLSTM+Attention (network)",
+      "model_type": "cnn_bilstm_attention",
+      "features": 58,
+      "params": 94658,
+      "accuracy": 0.9983471074380166,
+      "precision": 0.9988700564971752,
+      "recall": 0.9994347088750707,
+      "f1": 0.9991523029104267,
+      "roc_auc": 0.9852532750018435,
+      "train_seconds": 13.67
+    }
+  ],
+  "note": "Trained on undersampled network windows (all benign kept). Compare with host results separately."
+}

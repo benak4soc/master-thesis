@@ -115,19 +115,29 @@ Best edge-ready detector \(f^\star\) with preprocessing transforms \((\phi_{\tex
 
 ### Phase G — Multi-Criteria Model Selection
 
-44. Rank pipelines by detection quality and efficiency:
+44. Compare Pipelines A–E by detection quality first, then efficiency.
+    Because all host pipelines tie on detection (10 seeds: F1 ≥ 0.9999, ROC-AUC = 1.000, FPR = 0;
+    `14_robustness_fixes/fixes_out/multiseed_host_summary.csv`),
+    the A–E choice uses a **lexicographic rule**, not a weighted score:
+    (i) highest mean F1 (differences within one std count as ties);
+    (ii) among the tied pipelines, fewest input features per timestep;
+    (iii) then fewest trainable parameters.
+    This rule selects **Pipeline C (LDA–LSTM)** on the host modality (3 features, 17,794 parameters).
+45. Select best candidate \(f^\star\) = Pipeline C and tune its hyperparameters on **validation** data
+    (72-configuration grid in `04_model_training/tune_lda_lstm.py`). Each configuration \(\pi\) gets
+
     \[
-    \text{Score}(\pi)
-    =
-    \alpha\cdot \text{F1}(\pi)
-    +
-    \beta\cdot \text{AUC}(\pi)
-    -
-    \gamma\cdot \widehat{\text{Cost}}(\pi)
+    \text{Score}(\pi) = 100\cdot \text{F1}_{\text{val}}(\pi)
+    - 0.5\cdot \frac{\text{params}(\pi)}{10^5}
+    - 0.5\cdot \frac{\text{latency}_{\text{ms/window}}(\pi)}{10}
+    - 0.1\cdot \frac{\text{train time}_{\text{s}}(\pi)}{60}
     \]
-    where \(\widehat{\text{Cost}}\) includes feature dimension, parameter count, and training/inference time
-45. Select best candidate \(f^\star\) (in this work: compact **LDA–LSTM** on host modality)
-46. Optionally tune hyperparameters of \(f^\star\) on validation data
+
+    i.e. \(\alpha = 100\) on validation F1 and \(\gamma = (0.5, 0.5, 0.1)\) on the three normalised
+    costs; there is no AUC term. The F1 weight dominates, so cost only breaks near-ties.
+    Latency and training time are measured on the development PC (CPU), so the cost
+    terms, and in rare near-ties the ranking, depend on that machine.
+46. Report the tuned \(f^\star\) on the held-out test set once (test data is never used for selection)
 
 ---
 

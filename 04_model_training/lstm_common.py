@@ -192,6 +192,17 @@ def set_seed(seed: int):
         torch.cuda.manual_seed_all(seed)
 
 
+def _repo_rel(path):
+    """Store paths repo-relative with forward slashes (no machine-specific prefixes)."""
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.abspath(path)
+    try:
+        rel = os.path.relpath(path, repo)
+    except ValueError:  # different drive on Windows
+        rel = path
+    return rel.replace(os.sep, "/")
+
+
 def load_binary_split(seq_dir, name):
     path = os.path.join(seq_dir, f"{name}_windows.npz")
     if not os.path.isfile(path):
@@ -483,7 +494,7 @@ def train_binary_lstm(
         "pipeline": pipeline_name,
         "model_type": model_type,
         "device": str(device),
-        "seq_dir": seq_dir,
+        "seq_dir": _repo_rel(seq_dir),
         "n_params": n_params,
         "window_features_shape": {
             "timesteps": n_timesteps,

@@ -9,6 +9,22 @@ import warnings
 import numpy as np
 import matplotlib
 
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
+NETWORK_SEQ = os.path.join(_REPO_ROOT, "14_robustness_fixes", "fixes_out", "network_noleak")
+
+# Optional: regenerate only some modalities, e.g.
+#   python 05_evaluation_plotting/generate_thesis_figures.py --only network
+# Figures/JSON of the other modalities are left untouched.
+import argparse as _argparse
+_ap = _argparse.ArgumentParser()
+_ap.add_argument("--only", nargs="+", choices=["host", "network", "power"],
+                 default=["host", "network", "power"])
+ONLY = set(_ap.parse_args().only)
+
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -30,11 +46,15 @@ from sklearn.metrics import (
 )
 from sklearn.preprocessing import label_binarize
 
+import os as _os
+import sys as _sys
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "04_model_training"))
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # model_plot_config etc.
 from lstm_common import BaselineLSTM, set_seed
 
 warnings.filterwarnings("ignore")
 
-FIG_DIR = "thesis_figures"
+FIG_DIR = os.path.join(_REPO_ROOT, "08_figures", "thesis_figures")
 os.makedirs(FIG_DIR, exist_ok=True)
 
 CLASS_NAMES_5 = [
@@ -397,80 +417,80 @@ BINARY_SPECS = [
     (
         "host",
         "A",
-        "models/pipeline_A_lstm",
-        "processed_EVSE_B_Host/sequences",
+        os.path.join(MODELS, "pipeline_A_lstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences"),
         "lstm",
     ),
     (
         "host",
         "B",
-        "models/pipeline_B_pca_lstm",
-        "processed_EVSE_B_Host/sequences/pca",
+        os.path.join(MODELS, "pipeline_B_pca_lstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "pca"),
         "lstm",
     ),
     (
         "host",
         "C",
-        "models/pipeline_C_lda_lstm",
-        "processed_EVSE_B_Host/sequences/lda_multiclass",
+        os.path.join(MODELS, "pipeline_C_lda_lstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "lda_multiclass"),
         "lstm",
     ),
     (
         "host",
         "D",
-        "models/pipeline_D_lda_bilstm",
-        "processed_EVSE_B_Host/sequences/lda_multiclass",
+        os.path.join(MODELS, "pipeline_D_lda_bilstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "lda_multiclass"),
         "bilstm",
     ),
     (
         "host",
         "E",
-        "models/pipeline_E_cnn_bilstm_attention",
-        "processed_EVSE_B_Host/sequences",
+        os.path.join(MODELS, "pipeline_E_cnn_bilstm_attention"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences"),
         "cnn_bilstm_attention",
     ),
     # network
     (
         "network",
         "A",
-        "models/network_EVSE_A/pipeline_A_lstm",
-        "processed_EVSE_A/sequences",
+        os.path.join(MODELS, "network_EVSE_A_noleak", "pipeline_A_lstm"),
+        os.path.join(NETWORK_SEQ),
         "lstm",
     ),
     (
         "network",
         "C",
-        "models/network_EVSE_A/pipeline_C_lda_lstm",
-        "processed_EVSE_A/sequences/lda_multiclass",
+        os.path.join(MODELS, "network_EVSE_A_noleak", "pipeline_C_lda_lstm"),
+        os.path.join(NETWORK_SEQ, "lda_multiclass"),
         "lstm",
     ),
     # power
     (
         "power",
         "A",
-        "models/power_EVSE_B/pipeline_A_lstm",
-        "processed_EVSE_B_Power/sequences",
+        os.path.join(MODELS, "power_EVSE_B", "pipeline_A_lstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences"),
         "lstm",
     ),
     (
         "power",
         "B",
-        "models/power_EVSE_B/pipeline_B_pca_lstm",
-        "processed_EVSE_B_Power/sequences/pca",
+        os.path.join(MODELS, "power_EVSE_B", "pipeline_B_pca_lstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences", "pca"),
         "lstm",
     ),
     (
         "power",
         "C",
-        "models/power_EVSE_B/pipeline_C_lda_lstm",
-        "processed_EVSE_B_Power/sequences/lda_multiclass",
+        os.path.join(MODELS, "power_EVSE_B", "pipeline_C_lda_lstm"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences", "lda_multiclass"),
         "lstm",
     ),
     (
         "power",
         "E",
-        "models/power_EVSE_B/pipeline_E_cnn_bilstm_attention",
-        "processed_EVSE_B_Power/sequences",
+        os.path.join(MODELS, "power_EVSE_B", "pipeline_E_cnn_bilstm_attention"),
+        os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences"),
         "cnn_bilstm_attention",
     ),
 ]
@@ -481,7 +501,7 @@ for modality, pipe, model_dir, seq_dir, model_type in BINARY_SPECS:
     hist_path = os.path.join(model_dir, "training_history.json")
     ckpt_path = os.path.join(model_dir, "best_lstm.pt")
     res_path = os.path.join(model_dir, "test_results.json")
-    if not os.path.isfile(hist_path):
+    if modality not in ONLY or not os.path.isfile(hist_path):
         continue
 
     tag = f"{modality}_{pipe}"
@@ -578,56 +598,37 @@ for modality, pipe, model_dir, seq_dir, model_type in BINARY_SPECS:
 # ------------------------------------------------------------
 print("\nTraining supplementary multi-class models...")
 
-mc_host = train_multiclass_lstm(
-    os.path.join(
-        "processed_EVSE_B_Host",
-        "sequences",
-        "lda_multiclass",
-    ),
-    FIG_DIR,
-    "host",
-    epochs=30,
-)
-print("Host multi-class:", mc_host["metrics"])
+MC_SPECS = {
+    "host": (os.path.join(PROCESSED, "processed_EVSE_B_Host", "sequences", "lda_multiclass"), 30),
+    "power": (os.path.join(PROCESSED, "processed_EVSE_B_Power", "sequences", "lda_multiclass"), 30),
+    # Network multi-class (Benign/Recon/DoS only)
+    "network": (os.path.join(NETWORK_SEQ, "lda_multiclass"), 25),
+}
 
-mc_power = train_multiclass_lstm(
-    os.path.join(
-        "processed_EVSE_B_Power",
-        "sequences",
-        "lda_multiclass",
-    ),
-    FIG_DIR,
-    "power",
-    epochs=30,
-)
-print("Power multi-class:", mc_power["metrics"])
+_index_path = os.path.join(FIG_DIR, "figure_index.json")
+_old_index = {}
+if os.path.isfile(_index_path):
+    with open(_index_path, encoding="utf-8") as f:
+        _old_index = json.load(f)
 
-# Network multi-class (Benign/Recon/DoS only)
-mc_net = train_multiclass_lstm(
-    os.path.join(
-        "processed_EVSE_A",
-        "sequences",
-        "lda_multiclass",
-    ),
-    FIG_DIR,
-    "network",
-    epochs=25,
-)
-print("Network multi-class:", mc_net["metrics"])
+mc_metrics = dict(_old_index.get("multiclass", {}))
+for mod, (seq, ep) in MC_SPECS.items():
+    if mod not in ONLY:
+        continue
+    mc = train_multiclass_lstm(seq, FIG_DIR, mod, epochs=ep)
+    mc_metrics[mod] = mc["metrics"]
+    print(f"{mod.capitalize()} multi-class:", mc["metrics"])
 
-with open(
-    os.path.join(FIG_DIR, "figure_index.json"),
-    "w",
-    encoding="utf-8",
-) as f:
+plotted = [
+    t for t in _old_index.get("binary_pipelines_plotted", [])
+    if t.split("_")[0] not in ONLY
+] + list(binary_summary.keys())
+
+with open(_index_path, "w", encoding="utf-8") as f:
     json.dump(
         {
-            "binary_pipelines_plotted": list(binary_summary.keys()),
-            "multiclass": {
-                "host": mc_host["metrics"],
-                "power": mc_power["metrics"],
-                "network": mc_net["metrics"],
-            },
+            "binary_pipelines_plotted": plotted,
+            "multiclass": {m: mc_metrics[m] for m in ("host", "power", "network") if m in mc_metrics},
         },
         f,
         indent=2,

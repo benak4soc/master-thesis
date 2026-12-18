@@ -150,10 +150,21 @@
     main, .brand-row, .meta { grid-template-columns: 1fr; }
     .span-2, .span-3 { grid-column: auto; }
   }
+  .sim-note {
+    margin: 0 0 12px; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid rgba(255, 196, 0, 0.55); background: rgba(255, 196, 0, 0.10);
+    font-size: 13px; line-height: 1.4;
+  }
 </style>
 </head>
 <body>
 <div class="shell">
+<div class="sim-note" role="note">
+  Demo note: only the <b>Benign / Attack</b> score comes from Pipeline C, run on real held-out
+  host windows. The attack family (DoS / RomCom / Cryptojacking), the per-family bars, and the
+  network, OCPP, process and health panels are <b>simulated</b> from the scenario button.
+  RomCom is not a CICEVSE2024 class.
+</div>
 <header>
   <div class="brand-row">
     <div id="badge" class="badge idle">

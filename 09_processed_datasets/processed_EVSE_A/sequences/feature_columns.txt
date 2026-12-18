@@ -1,21 +1,10 @@
-src_port
-dst_port
 protocol
-ip_version
-vlan_id
-tunnel_id
-bidirectional_first_seen_ms
-bidirectional_last_seen_ms
 bidirectional_duration_ms
 bidirectional_packets
 bidirectional_bytes
-src2dst_first_seen_ms
-src2dst_last_seen_ms
 src2dst_duration_ms
 src2dst_packets
 src2dst_bytes
-dst2src_first_seen_ms
-dst2src_last_seen_ms
 dst2src_duration_ms
 dst2src_packets
 dst2src_bytes
@@ -67,5 +56,3 @@ dst2src_ack_packets
 dst2src_psh_packets
 dst2src_rst_packets
 dst2src_fin_packets
-application_is_guessed
-application_confidence

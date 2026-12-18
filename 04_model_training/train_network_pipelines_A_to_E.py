@@ -2,14 +2,30 @@
 # Train Pipelines A–E on EVSE-A network traffic sequences
 # ============================================================
 
+import argparse
 import os
 import json
+import sys
 
 from lstm_common import train_binary_lstm
 
+# Repo-root-aware paths (scripts work from any working directory).
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED = os.path.join(_REPO_ROOT, "09_processed_datasets")
+MODELS = os.path.join(_REPO_ROOT, "07_results_and_models", "models")
 
-BASE = os.path.join("processed_EVSE_A", "sequences")
-MODEL_ROOT = os.path.join("models", "network_EVSE_A")
+# Default: windows WITHOUT the leaky timestamp/port columns (see FIX_GUIDE §1),
+# produced by 14_robustness_fixes/fixes/02_network_drop_leaky.py.
+# Once the raw EVSE-A data is re-run through the patched prepare_network_sequences.py
+# (+ prepare_network_dr_sequences.py), pass --seq-root 09_processed_datasets/processed_EVSE_A/sequences.
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--seq-root", default=os.path.join(
+    _REPO_ROOT, "14_robustness_fixes", "fixes_out", "network_noleak"))
+_ap.add_argument("--model-root", default=os.path.join(MODELS, "network_EVSE_A_noleak"))
+_args = _ap.parse_args(sys.argv[1:])
+
+BASE = os.path.abspath(_args.seq_root)
+MODEL_ROOT = os.path.abspath(_args.model_root)
 
 
 PIPELINES = [
@@ -87,7 +103,8 @@ def main():
     with open(out_path, "w", encoding="utf-8") as handle:
         json.dump(
             {
-                "modality": "network_EVSE_A",
+                "modality": os.path.basename(MODEL_ROOT),
+                "seq_root": os.path.relpath(BASE, _REPO_ROOT).replace(os.sep, "/"),
                 "comparison": comparison,
                 "note": (
                     "Trained on undersampled network windows "

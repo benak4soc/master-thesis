@@ -1,4 +1,5 @@
 {
+  "note": "Original 72-config grid, run on the host data BEFORE the Attack-name-first label fix (843 test windows). For the grid on the current data see tuning_results_recheck_fixed_labels.json.",
   "search_space": {
     "hidden_size": [
       16,
